@@ -1,12 +1,9 @@
+import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { CheckCircle, Users, BarChart3 } from "lucide-react";
+import { CheckCircle, Users, BarChart3, LogIn, UserPlus } from "lucide-react";
 
 export default function Landing() {
-  const handleLogin = () => {
-    window.location.href = "/api/login";
-  };
-
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4">
       <div className="w-full max-w-4xl space-y-8">
@@ -55,20 +52,33 @@ export default function Landing() {
           <CardHeader className="text-center">
             <CardTitle>Começar</CardTitle>
             <CardDescription>
-              Entre com seu método preferido para acessar o gerenciador de tarefas
+              Acesse sua conta ou crie uma nova para começar
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <Button 
-              onClick={handleLogin} 
-              className="w-full" 
-              size="lg"
-              data-testid="button-login"
-            >
-              Entrar com Replit Auth
-            </Button>
-            <p className="text-sm text-center text-muted-foreground">
-              Novos usuários precisam de aprovação do admin antes de acessar o sistema
+          <CardContent className="space-y-3">
+            <Link href="/login">
+              <Button 
+                className="w-full" 
+                size="lg"
+                data-testid="button-login"
+              >
+                <LogIn className="w-4 h-4 mr-2" />
+                Entrar
+              </Button>
+            </Link>
+            <Link href="/register">
+              <Button 
+                variant="outline"
+                className="w-full" 
+                size="lg"
+                data-testid="button-register"
+              >
+                <UserPlus className="w-4 h-4 mr-2" />
+                Cadastrar-se
+              </Button>
+            </Link>
+            <p className="text-sm text-center text-muted-foreground pt-2">
+              O primeiro usuário torna-se admin automaticamente. Demais usuários precisam de aprovação.
             </p>
           </CardContent>
         </Card>

@@ -2,14 +2,48 @@ import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
-import { insertCompanySchema, insertTaskSchema, updateTaskSchema, insertCommentSchema, insertNotificationSchema, updateUserSchema, updateOwnProfileSchema } from "@shared/schema";
-import { setupAuth, isAuthenticated } from "./replitAuth";
+import { 
+  insertCompanySchema, 
+  insertTaskSchema, 
+  updateTaskSchema, 
+  insertCommentSchema, 
+  insertNotificationSchema, 
+  updateUserSchema, 
+  updateOwnProfileSchema,
+  registerUserSchema,
+  loginUserSchema,
+  insertUserSchema
+} from "@shared/schema";
+import { isAuthenticated, hashPassword, verifyPassword } from "./auth";
 
 // WebSocket clients storage
 const wsClients = new Set<WebSocket>();
 
+// Helper function to remove password from user objects recursively
+function sanitizeUserData(obj: any): any {
+  if (!obj || typeof obj !== 'object') return obj;
+  
+  if (Array.isArray(obj)) {
+    return obj.map(sanitizeUserData);
+  }
+  
+  const sanitized: any = {};
+  for (const key in obj) {
+    if (key === 'password') continue; // Skip password field
+    
+    if (obj[key] && typeof obj[key] === 'object') {
+      sanitized[key] = sanitizeUserData(obj[key]);
+    } else {
+      sanitized[key] = obj[key];
+    }
+  }
+  return sanitized;
+}
+
 export function broadcast(message: any) {
-  const data = JSON.stringify(message);
+  // Sanitize message to remove any password fields before broadcasting
+  const sanitizedMessage = sanitizeUserData(message);
+  const data = JSON.stringify(sanitizedMessage);
   wsClients.forEach((client) => {
     if (client.readyState === WebSocket.OPEN) {
       client.send(data);
@@ -18,41 +52,135 @@ export function broadcast(message: any) {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Setup Replit Auth
-  await setupAuth(app);
-
-  // Get current user info with approval status check (isAuthenticated is critical here!)
-  app.get("/api/auth/user", isAuthenticated, async (req: any, res: Response) => {
+  // ========== Authentication Endpoints ==========
+  
+  // Register new user (public endpoint)
+  app.post("/api/register", async (req: Request, res: Response) => {
     try {
-      const userId = req.user.claims.sub;
-      const user = await storage.getUser(userId);
+      const validated = registerUserSchema.parse(req.body);
       
-      if (!user) {
-        return res.status(404).json({ message: "User not found" });
+      // Check if email already exists
+      const existingUser = await storage.getUserByEmail(validated.email);
+      if (existingUser) {
+        return res.status(400).json({ message: "Email já está em uso" });
       }
 
-      res.json(user);
-    } catch (error) {
-      console.error("Error fetching user:", error);
-      res.status(500).json({ message: "Failed to fetch user" });
+      // Hash password
+      const passwordHash = await hashPassword(validated.password);
+
+      // Create user (first user becomes admin + approved automatically)
+      const user = await storage.createUser({
+        email: validated.email,
+        password: passwordHash,
+        firstName: validated.firstName,
+        lastName: validated.lastName,
+      });
+
+      // Remove password from response
+      const { password: _, ...userWithoutPassword } = user;
+
+      // If user is approved (first user), log them in automatically
+      if (user.status === "approved") {
+        (req.session as any).userId = user.id;
+      }
+
+      // Sanitize before sending
+      const sanitizedUser = sanitizeUserData(userWithoutPassword);
+      res.status(201).json(sanitizedUser);
+    } catch (error: any) {
+      console.error("Error registering user:", error);
+      res.status(400).json({ message: error.message || "Falha ao registrar usuário" });
     }
   });
 
+  // Login endpoint
+  app.post("/api/login", async (req: Request, res: Response) => {
+    try {
+      const validated = loginUserSchema.parse(req.body);
+
+      // Find user by email
+      const user = await storage.getUserByEmail(validated.email);
+      if (!user) {
+        return res.status(401).json({ message: "Email ou senha inválidos" });
+      }
+
+      // Verify password
+      const isValidPassword = await verifyPassword(validated.password, user.password);
+      if (!isValidPassword) {
+        return res.status(401).json({ message: "Email ou senha inválidos" });
+      }
+
+      // Check if user is rejected
+      if (user.status === "rejected") {
+        return res.status(403).json({ 
+          message: "Seu acesso foi recusado",
+          status: "rejected" 
+        });
+      }
+
+      // Set session
+      (req.session as any).userId = user.id;
+
+      // Remove password from response
+      const { password: _, ...userWithoutPassword } = user;
+      // Sanitize before sending
+      const sanitizedUser = sanitizeUserData(userWithoutPassword);
+      res.json(sanitizedUser);
+    } catch (error: any) {
+      console.error("Error logging in:", error);
+      res.status(400).json({ message: error.message || "Falha ao fazer login" });
+    }
+  });
+
+  // Logout endpoint
+  app.post("/api/logout", (req: Request, res: Response) => {
+    req.session.destroy((err) => {
+      if (err) {
+        console.error("Error destroying session:", err);
+        return res.status(500).json({ message: "Falha ao fazer logout" });
+      }
+      res.json({ message: "Logout realizado com sucesso" });
+    });
+  });
+
+  // Get current user info
+  app.get("/api/auth/user", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const userId = req.session.userId;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "Usuário não encontrado" });
+      }
+
+      // Remove password from response
+      const { password: _, ...userWithoutPassword } = user;
+      // Sanitize before sending
+      const sanitizedUser = sanitizeUserData(userWithoutPassword);
+      res.json(sanitizedUser);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Falha ao buscar usuário" });
+    }
+  });
+
+  // ========== Middleware Functions ==========
+  
   // Middleware to check approval status (after auth)
   const requireApproved = async (req: any, res: Response, next: Function) => {
-    const userId = req.user?.claims?.sub;
+    const userId = req.session?.userId;
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return res.status(401).json({ message: "Não autorizado" });
     }
 
     const user = await storage.getUser(userId);
     if (!user) {
-      return res.status(404).json({ message: "User not found" });
+      return res.status(404).json({ message: "Usuário não encontrado" });
     }
 
     if (user.status !== "approved") {
       return res.status(403).json({ 
-        message: "Awaiting admin approval",
+        message: "Aguardando aprovação do admin",
         status: user.status 
       });
     }
@@ -62,32 +190,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Permission middleware
   const requireAdmin = async (req: any, res: Response, next: Function) => {
-    const userId = req.user?.claims?.sub;
+    const userId = req.session?.userId;
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return res.status(401).json({ message: "Não autorizado" });
     }
     
     const user = await storage.getUser(userId);
     if (!user) {
-      return res.status(404).json({ message: "User not found" });
+      return res.status(404).json({ message: "Usuário não encontrado" });
     }
 
     if (user.status !== "approved") {
-      return res.status(403).json({ message: "Awaiting admin approval" });
+      return res.status(403).json({ message: "Aguardando aprovação do admin" });
     }
 
     if (user.role !== "admin") {
-      return res.status(403).json({ message: "Admin access required" });
+      return res.status(403).json({ message: "Acesso de admin necessário" });
     }
     
     next();
   };
 
+  // ========== User Management Endpoints ==========
+
+  // Admin creates user (already approved) - PROTECTED: admin only
+  app.post("/api/users/create", isAuthenticated, requireAdmin, async (req: any, res: Response) => {
+    try {
+      // Validate input
+      const validated = insertUserSchema.parse(req.body);
+      
+      // Check if email already exists
+      const existingUser = await storage.getUserByEmail(validated.email);
+      if (existingUser) {
+        return res.status(400).json({ message: "Email já está em uso" });
+      }
+
+      // Hash password BEFORE sending to storage
+      const passwordHash = await hashPassword(validated.password);
+
+      // Admin-created users are always approved with specified role
+      const user = await storage.createUser({
+        email: validated.email,
+        password: passwordHash, // Already hashed
+        firstName: validated.firstName,
+        lastName: validated.lastName,
+        role: validated.role || "member",
+        status: "approved", // Admin-created users are pre-approved
+      });
+
+      // Remove password from response
+      const { password: _, ...userWithoutPassword } = user;
+      // Sanitize before broadcasting and returning
+      const sanitizedUser = sanitizeUserData(userWithoutPassword);
+      broadcast({ type: "user_created", user: sanitizedUser });
+      res.status(201).json(sanitizedUser);
+    } catch (error: any) {
+      console.error("Error creating user:", error);
+      res.status(400).json({ message: error.message || "Falha ao criar usuário" });
+    }
+  });
+
   // Get all users (for assignment dropdown) - approved only
   app.get("/api/users", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
       const users = await storage.getUsers();
-      res.json(users);
+      // Sanitize to remove password from all users
+      const sanitizedUsers = sanitizeUserData(users);
+      res.json(sanitizedUsers);
     } catch (error) {
       console.error("Error fetching users:", error);
       res.status(500).json({ error: "Failed to fetch users" });
@@ -99,7 +268,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const users = await storage.getUsers();
       const pendingUsers = users.filter(u => u.status === "pending_approval");
-      res.json(pendingUsers);
+      // Sanitize to remove password from all users
+      const sanitizedUsers = sanitizeUserData(pendingUsers);
+      res.json(sanitizedUsers);
     } catch (error) {
       console.error("Error fetching pending users:", error);
       res.status(500).json({ error: "Failed to fetch pending users" });
@@ -129,8 +300,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const updated = await storage.updateUser(id, { status: "approved", role });
-      broadcast({ type: "user_updated", user: updated });
-      res.json(updated);
+      // Sanitize before broadcasting/returning
+      const sanitizedUser = sanitizeUserData(updated);
+      broadcast({ type: "user_updated", user: sanitizedUser });
+      res.json(sanitizedUser);
     } catch (error) {
       console.error("Error approving user:", error);
       res.status(500).json({ error: "Failed to approve user" });
@@ -142,8 +315,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { id } = req.params;
       const updated = await storage.updateUser(id, { status: "rejected" });
-      broadcast({ type: "user_updated", user: updated });
-      res.json(updated);
+      // Sanitize before broadcasting/returning
+      const sanitizedUser = sanitizeUserData(updated);
+      broadcast({ type: "user_updated", user: sanitizedUser });
+      res.json(sanitizedUser);
     } catch (error) {
       console.error("Error rejecting user:", error);
       res.status(500).json({ error: "Failed to reject user" });
@@ -154,31 +329,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put("/api/users/:id", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
       const { id } = req.params;
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
 
       // Explicit security guard: Reject any attempt to change role through this endpoint
       if (req.body.role !== undefined) {
-        return res.status(403).json({ error: "Cannot change role through profile update. Use admin-only role endpoint." });
+        return res.status(403).json({ error: "Não é possível alterar permissão através da atualização de perfil." });
       }
 
       // Users can only update their own profile
       if (id !== userId) {
-        return res.status(403).json({ error: "Cannot update other users' profiles" });
+        return res.status(403).json({ error: "Não é possível atualizar perfis de outros usuários" });
       }
 
       const validated = updateOwnProfileSchema.parse(req.body);
       const updated = await storage.updateUser(id, validated);
       
-      broadcast({ type: "user_updated", user: updated });
-      res.json(updated);
+      // Sanitize before broadcasting/returning
+      const sanitizedUser = sanitizeUserData(updated);
+      broadcast({ type: "user_updated", user: sanitizedUser });
+      res.json(sanitizedUser);
     } catch (error) {
       console.error("Error updating user:", error);
-      res.status(500).json({ error: "Failed to update user" });
+      res.status(500).json({ error: "Falha ao atualizar usuário" });
     }
   });
 
-  // Update user role (admin only)
-  app.put("/api/users/:id/role", requireAdmin, async (req: Request, res: Response) => {
+  // Update user role (admin only) - PROTECTED: admin only
+  app.put("/api/users/:id/role", isAuthenticated, requireAdmin, async (req: any, res: Response) => {
     try {
       const { id } = req.params;
       const { role } = req.body;
@@ -188,8 +365,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const updated = await storage.updateUser(id, { role });
-      broadcast({ type: "user_updated", user: updated });
-      res.json(updated);
+      // Sanitize before broadcasting/returning
+      const sanitizedUser = sanitizeUserData(updated);
+      broadcast({ type: "user_updated", user: sanitizedUser });
+      res.json(sanitizedUser);
     } catch (error) {
       console.error("Error updating user role:", error);
       res.status(500).json({ error: "Failed to update user role" });
@@ -247,7 +426,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/companies/:id", requireAdmin, async (req: Request, res: Response) => {
+  app.delete("/api/companies/:id", isAuthenticated, requireAdmin, async (req: any, res: Response) => {
     try {
       await storage.deleteCompany(req.params.id);
       broadcast({ type: "company_deleted", data: { id: req.params.id } });
@@ -261,9 +440,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Task routes
   app.get("/api/tasks", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
-      const userId = (req as any).user.claims.sub;
+      const userId = req.session.userId;
       const tasks = await storage.getTasks(userId);
-      res.json(tasks);
+      // Sanitize tasks to remove password from embedded user objects
+      const sanitizedTasks = sanitizeUserData(tasks);
+      res.json(sanitizedTasks);
     } catch (error) {
       console.error("Error fetching tasks:", error);
       res.status(500).json({ error: "Failed to fetch tasks" });
@@ -274,7 +455,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/team/tasks", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
       const tasks = await storage.getTeamTasks();
-      res.json(tasks);
+      // Sanitize tasks to remove password from embedded user objects
+      const sanitizedTasks = sanitizeUserData(tasks);
+      res.json(sanitizedTasks);
     } catch (error) {
       console.error("Error fetching team tasks:", error);
       res.status(500).json({ error: "Failed to fetch team tasks" });
@@ -287,7 +470,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!task) {
         return res.status(404).json({ error: "Task not found" });
       }
-      res.json(task);
+      // Sanitize task to remove password from embedded user objects
+      const sanitizedTask = sanitizeUserData(task);
+      res.json(sanitizedTask);
     } catch (error) {
       console.error("Error fetching task:", error);
       res.status(500).json({ error: "Failed to fetch task" });
@@ -296,11 +481,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/tasks", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
-      const userId = (req as any).user.claims.sub;
+      const userId = req.session.userId;
       const data = insertTaskSchema.parse(req.body);
       const task = await storage.createTask(userId, data);
-      broadcast({ type: "task_created", data: task, userId });
-      res.status(201).json(task);
+      // Sanitize task before broadcasting and returning
+      const sanitizedTask = sanitizeUserData(task);
+      broadcast({ type: "task_created", data: sanitizedTask, userId });
+      res.status(201).json(sanitizedTask);
     } catch (error) {
       console.error("Error creating task:", error);
       res.status(400).json({ error: "Invalid task data" });
@@ -309,14 +496,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/tasks/:id", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
-      const userId = (req as any).user.claims.sub;
+      const userId = req.session.userId;
       const data = updateTaskSchema.parse(req.body);
       const task = await storage.updateTask(req.params.id, userId, data);
       if (!task) {
         return res.status(404).json({ error: "Task not found" });
       }
-      broadcast({ type: "task_updated", data: task, userId });
-      res.json(task);
+      // Sanitize task before broadcasting and returning
+      const sanitizedTask = sanitizeUserData(task);
+      broadcast({ type: "task_updated", data: sanitizedTask, userId });
+      res.json(sanitizedTask);
     } catch (error) {
       console.error("Error updating task:", error);
       res.status(400).json({ error: "Invalid task data" });
@@ -325,7 +514,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/tasks/:id", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
-      const userId = (req as any).user.claims.sub;
+      const userId = req.session.userId;
       await storage.deleteTask(req.params.id, userId);
       broadcast({ type: "task_deleted", data: { id: req.params.id }, userId });
       res.status(204).send();
@@ -336,7 +525,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Dashboard routes (admin only)
-  app.get("/api/dashboard/metrics", requireAdmin, async (req: Request, res: Response) => {
+  app.get("/api/dashboard/metrics", isAuthenticated, requireAdmin, async (req: any, res: Response) => {
     try {
       const metrics = await storage.getDashboardMetrics();
       res.json(metrics);
@@ -351,7 +540,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { taskId } = req.params;
       const comments = await storage.getTaskComments(taskId);
-      res.json(comments);
+      // Sanitize comments to remove password from embedded user objects
+      const sanitizedComments = sanitizeUserData(comments);
+      res.json(sanitizedComments);
     } catch (error) {
       console.error("Error fetching comments:", error);
       res.status(500).json({ error: "Failed to fetch comments" });
@@ -361,7 +552,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/tasks/:taskId/comments", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
       const { taskId } = req.params;
-      const userId = (req as any).user.claims.sub;
+      const userId = req.session.userId;
       const validated = insertCommentSchema.parse(req.body);
       const comment = await storage.createComment({ ...validated, taskId, userId });
       
@@ -374,15 +565,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
           taskId,
           message: `Novo comentário na tarefa "${task.title}"`,
         });
+        // Sanitize notification before broadcasting
+        const sanitizedNotification = sanitizeUserData(notification);
         broadcast({ 
           type: "notification_created", 
           userId: task.assignedToUserId,
-          notification 
+          notification: sanitizedNotification 
         });
       }
       
-      broadcast({ type: "comment_created", taskId, comment });
-      res.status(201).json(comment);
+      // Sanitize comment before broadcasting and returning
+      const sanitizedComment = sanitizeUserData(comment);
+      broadcast({ type: "comment_created", taskId, comment: sanitizedComment });
+      res.status(201).json(sanitizedComment);
     } catch (error) {
       console.error("Error creating comment:", error);
       res.status(500).json({ error: "Failed to create comment" });
@@ -392,9 +587,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Notification routes
   app.get("/api/notifications", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
-      const userId = (req as any).user.claims.sub;
+      const userId = req.session.userId;
       const notifications = await storage.getUserNotifications(userId);
-      res.json(notifications);
+      // Sanitize notifications before returning
+      const sanitizedNotifications = sanitizeUserData(notifications);
+      res.json(sanitizedNotifications);
     } catch (error) {
       console.error("Error fetching notifications:", error);
       res.status(500).json({ error: "Failed to fetch notifications" });
@@ -403,7 +600,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/notifications/unread-count", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
-      const userId = (req as any).user.claims.sub;
+      const userId = req.session.userId;
       const count = await storage.getUnreadNotificationCount(userId);
       res.json({ count });
     } catch (error) {
@@ -415,7 +612,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/notifications/:id/mark-read", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
       const { id } = req.params;
-      const userId = (req as any).user.claims.sub;
+      const userId = req.session.userId;
       await storage.markNotificationAsRead(id, userId);
       broadcast({ type: "notification_read", notificationId: id, userId });
       res.status(204).send();
@@ -427,7 +624,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/notifications/mark-all-read", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
-      const userId = (req as any).user.claims.sub;
+      const userId = req.session.userId;
       await storage.markAllNotificationsAsRead(userId);
       broadcast({ type: "all_notifications_read", userId });
       res.status(204).send();

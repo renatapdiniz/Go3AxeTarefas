@@ -15,21 +15,20 @@ Preferred communication style: Simple, everyday language.
 - **UI Component System**: shadcn/ui (New York style) built on Radix UI, enforcing a dark mode theme with `emerald-500` as the primary accent.
 - **Styling**: Tailwind CSS with CSS variables for theming, using elevation patterns for interactive elements.
 - **State Management**: TanStack Query for server state management, optimized with `staleTime: Infinity` and selective cache invalidation via WebSockets.
-- **Routing**: Wouter for client-side routing, supporting various pages based on authentication and approval status (Landing, Pending Approval, Rejected, My Tasks, Team Tasks, Dashboard, Companies, Users).
+- **Routing**: Wouter for client-side routing, supporting public pages (Landing, Login, Register) and authenticated pages based on approval status (Pending Approval, Rejected, My Tasks, Team Tasks, Dashboard, Companies, Users).
 - **Form Handling**: React Hook Form with Zod validation.
 
 ### Backend Architecture
 - **Server Framework**: Express.js with TypeScript in ESM mode.
-- **Authentication & Session Management**: Replit Auth integration using Passport.js (OpenID Connect strategy), sessions stored in PostgreSQL via `connect-pg-simple`. Supports Google, GitHub, Apple, and email OAuth providers. Features a middleware chain (`isAuthenticated` → `requireApproved` → `requireAdmin`) and an initial admin promotion mechanism using a PostgreSQL advisory lock (ID: 123456789). Subsequent users require admin approval.
-- **Real-time Communication**: WebSocket server (`ws` library) broadcasting real-time updates for CRUD operations and notifications.
-- **API Design**: RESTful API for authentication, user approval workflow, user/profile management, company/task CRUD, dashboard metrics, comments, and notifications.
-- **Middleware**: JSON body parsing, request logging, Passport authentication, and authorization middleware.
+- **Authentication & Session Management**: Traditional email/password authentication with bcrypt for password hashing. Sessions managed with express-session using memorystore. Features a middleware chain (`isAuthenticated` → `requireApproved` → `requireAdmin`) and an initial admin promotion mechanism using a PostgreSQL advisory lock (ID: 123456789). First user becomes admin automatically. Subsequent users require admin approval.
+- **Real-time Communication**: WebSocket server (`ws` library) broadcasting real-time updates for CRUD operations and notifications. All broadcasts automatically sanitized to remove sensitive data (passwords).
+- **API Design**: RESTful API for authentication (register/login/logout), user approval workflow, user/profile management, company/task CRUD, dashboard metrics, comments, and notifications. All responses sanitized to prevent password hash exposure.
+- **Middleware**: JSON body parsing, request logging, session-based authentication, and authorization middleware.
 
 ### Database Architecture
 - **ORM**: Drizzle ORM with Neon serverless PostgreSQL adapter for type-safe operations.
 - **Schema Design**:
-    - **Users**: Replit Auth user ID, email, names, profile image, role (admin/member), status (pending_approval/approved/rejected).
-    - **Sessions**: PostgreSQL-backed sessions for Passport.js.
+    - **Users**: Auto-generated UUID, email (unique), password hash (bcrypt), names, avatar, role (admin/member), status (pending_approval/approved/rejected), timestamps.
     - **Companies**: Global shared resource, name, description.
     - **Tasks**: Links to users (creator) and companies, includes status, due dates, assigned user, tags, and timestamps.
     - **Comments**: Task comments with user and task foreign keys.
@@ -76,10 +75,8 @@ Preferred communication style: Simple, everyday language.
 
 ### Session & Authentication
 - **express-session**: Session middleware for Express
-- **connect-pg-simple**: PostgreSQL session store for express-session
-- **passport**: Authentication middleware for Node.js
-- **passport-local**: Local authentication strategy for Passport
-- **openid-client**: OpenID Connect client for Replit Auth integration
+- **memorystore**: In-memory session store for express-session
+- **bcrypt**: Password hashing library for secure password storage
 
 ### Routing
 - **wouter**: React routing.

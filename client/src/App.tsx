@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, Redirect } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -9,6 +9,8 @@ import { GlobalSearch } from "@/components/global-search";
 import { NotificationsBell } from "@/components/notifications-bell";
 import { useAuth } from "@/hooks/use-auth";
 import Landing from "@/pages/landing";
+import Login from "@/pages/login";
+import Register from "@/pages/register";
 import PendingApproval from "@/pages/pending-approval";
 import Rejected from "@/pages/rejected";
 import MyTasks from "@/pages/my-tasks";
@@ -18,15 +20,33 @@ import Companies from "@/pages/companies";
 import UsersManagement from "@/pages/users-management";
 import NotFound from "@/pages/not-found";
 
-function Router() {
+function AuthenticatedRouter() {
   return (
     <Switch>
-      <Route path="/" component={MyTasks} />
+      <Route path="/my-tasks" component={MyTasks} />
       <Route path="/team-tasks" component={TeamTasks} />
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/companies" component={Companies} />
       <Route path="/users" component={UsersManagement} />
+      <Route path="/">
+        <Redirect to="/my-tasks" />
+      </Route>
       <Route component={NotFound} />
+    </Switch>
+  );
+}
+
+function PublicRouter() {
+  return (
+    <Switch>
+      <Route path="/" component={Landing} />
+      <Route path="/login" component={Login} />
+      <Route path="/register" component={Register} />
+      <Route path="/pending-approval" component={PendingApproval} />
+      <Route path="/rejected" component={Rejected} />
+      <Route>
+        <Redirect to="/" />
+      </Route>
     </Switch>
   );
 }
@@ -52,7 +72,7 @@ function AuthenticatedApp() {
             <NotificationsBell />
           </header>
           <main className="flex-1 overflow-hidden bg-background">
-            <Router />
+            <AuthenticatedRouter />
           </main>
         </div>
       </div>
@@ -66,13 +86,13 @@ function AppContent() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="text-lg text-muted-foreground">Loading...</div>
+        <div className="text-lg text-muted-foreground">Carregando...</div>
       </div>
     );
   }
 
   if (!isAuthenticated) {
-    return <Landing />;
+    return <PublicRouter />;
   }
 
   if (isPending) {
@@ -87,7 +107,7 @@ function AppContent() {
     return <AuthenticatedApp />;
   }
 
-  return <Landing />;
+  return <PublicRouter />;
 }
 
 export default function App() {
