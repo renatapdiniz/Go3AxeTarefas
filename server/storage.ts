@@ -9,7 +9,8 @@ import {
   type TaskWithDetails,
   type InsertCompany,
   type InsertTask,
-  type UpdateTask
+  type UpdateTask,
+  type DashboardMetrics
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, sql as sqlOp } from "drizzle-orm";
@@ -35,6 +36,9 @@ export interface IStorage {
   createTask(userId: string, task: InsertTask): Promise<TaskWithDetails>;
   updateTask(id: string, userId: string, task: UpdateTask): Promise<TaskWithDetails | undefined>;
   deleteTask(id: string, userId: string): Promise<void>;
+
+  // Dashboard operations
+  getDashboardMetrics(): Promise<DashboardMetrics>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -228,6 +232,62 @@ export class DatabaseStorage implements IStorage {
         sqlOp`(${tasks.userId} = ${userId} OR ${tasks.assignedToUserId} = ${userId})`
       )
     );
+  }
+
+  // Dashboard operations
+  async getDashboardMetrics(): Promise<DashboardMetrics> {
+    // Get tasks by status
+    const tasksByStatusResult = await db
+      .select({
+        status: tasks.status,
+        count: sqlOp<number>`count(*)::int`,
+      })
+      .from(tasks)
+      .groupBy(tasks.status);
+
+    const tasksByStatus = {
+      todo: 0,
+      in_progress: 0,
+      completed: 0,
+    };
+    tasksByStatusResult.forEach((row) => {
+      tasksByStatus[row.status] = row.count;
+    });
+
+    // Get tasks by user
+    const tasksByUser = await db
+      .select({
+        userId: tasks.userId,
+        count: sqlOp<number>`count(*)::int`,
+      })
+      .from(tasks)
+      .groupBy(tasks.userId);
+
+    // Get tasks by company
+    const tasksByCompanyRaw = await db
+      .select({
+        companyId: tasks.companyId,
+        companyName: companies.name,
+        count: sqlOp<number>`count(*)::int`,
+      })
+      .from(tasks)
+      .leftJoin(companies, eq(tasks.companyId, companies.id))
+      .groupBy(tasks.companyId, companies.name);
+
+    // Filter out null company names and map to correct type
+    const tasksByCompany = tasksByCompanyRaw
+      .filter((row) => row.companyName !== null)
+      .map((row) => ({
+        companyId: row.companyId,
+        companyName: row.companyName as string,
+        count: row.count,
+      }));
+
+    return {
+      tasksByStatus,
+      tasksByUser,
+      tasksByCompany,
+    };
   }
 }
 

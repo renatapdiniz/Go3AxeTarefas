@@ -19,6 +19,10 @@ Go3Axe Task Manager is an internal web application for managing client projects 
 - FR08: Team task visualization (all tasks viewable by all users)
 - FR09: Advanced filtering (Status, Company, Assigned User)
 
+### Phase 3: Administration and Reports ✅
+- FR10: Management Dashboard with aggregated metrics (tasks by status, by user, by company)
+- FR11: Safe cascading deletion (deleting a company automatically deletes all linked tasks)
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
@@ -38,6 +42,7 @@ Preferred communication style: Simple, everyday language.
 **Routing**: Wouter for lightweight client-side routing, supporting pages for:
 - My Tasks (/) - User's personal tasks
 - Team Tasks (/team-tasks) - All team tasks with advanced filters
+- Dashboard (/dashboard) - Management dashboard with metrics and charts
 - Companies (/companies) - Company management
 
 **Form Handling**: React Hook Form with Zod validation using @hookform/resolvers for type-safe form management.
@@ -53,9 +58,10 @@ Preferred communication style: Simple, everyday language.
 **API Design**: RESTful API structure with routes for:
 - User authentication (auto-creation on session start)
 - User listing (GET /api/users) for assignment dropdowns
-- Company CRUD operations (shared global resource)
+- Company CRUD operations (shared global resource with cascading delete)
 - Task CRUD operations with company and user associations
 - Team task viewing (GET /api/team/tasks) for collaborative task management
+- Dashboard metrics (GET /api/dashboard/metrics) for aggregated statistics
 
 **Middleware Pipeline**: JSON body parsing with raw body preservation, request logging with duration tracking, and session authentication on all requests.
 
@@ -66,7 +72,7 @@ Preferred communication style: Simple, everyday language.
 **Schema Design**:
 - **Users Table**: Simple UUID-based user records created automatically on first session
 - **Companies Table**: Global shared resource with name and description, not user-scoped
-- **Tasks Table**: Records with foreign keys to users (creator) and companies, includes status enum (todo, in_progress, completed), due dates, assigned user (nullable), and timestamps. Both the creator and assigned user can edit/delete tasks.
+- **Tasks Table**: Records with foreign keys to users (creator) and companies (with CASCADE on delete), includes status enum (todo, in_progress, completed), due dates, assigned user (nullable), and timestamps. Both the creator and assigned user can edit/delete tasks. When a company is deleted, all linked tasks are automatically deleted.
 
 **Migration Strategy**: Drizzle Kit for schema management with migrations stored in /migrations directory.
 

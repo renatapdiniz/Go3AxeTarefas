@@ -69,3 +69,21 @@ export type TaskWithDetails = Task & {
 };
 export type InsertTask = z.infer<typeof insertTaskSchema>;
 export type UpdateTask = z.infer<typeof updateTaskSchema>;
+
+// Dashboard metrics types
+export type DashboardMetrics = {
+  tasksByStatus: {
+    todo: number;
+    in_progress: number;
+    completed: number;
+  };
+  tasksByUser: Array<{
+    userId: string;
+    count: number;
+  }>;
+  tasksByCompany: Array<{
+    companyId: string;
+    companyName: string;
+    count: number;
+  }>;
+};

@@ -1,4 +1,4 @@
-import { Home, Building2, Users } from "lucide-react";
+import { Home, Building2, Users, BarChart3 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
   Sidebar,
@@ -22,6 +22,11 @@ const menuItems = [
     title: "Tarefas da Equipe",
     url: "/team-tasks",
     icon: Users,
+  },
+  {
+    title: "Dashboard",
+    url: "/dashboard",
+    icon: BarChart3,
   },
   {
     title: "Empresas",
