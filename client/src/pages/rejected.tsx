@@ -17,22 +17,22 @@ export default function Rejected() {
           <div className="flex justify-center mb-4">
             <XCircle className="w-16 h-16 text-destructive" />
           </div>
-          <CardTitle className="text-2xl">Access Denied</CardTitle>
+          <CardTitle className="text-2xl">Acesso Negado</CardTitle>
           <CardDescription>
-            Your access request has been declined
+            Sua solicitação de acesso foi recusada
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">
-              Unfortunately, your access to Go3Axe Task Manager has been declined by an administrator.
+              Infelizmente, seu acesso ao Go3Axe Task Manager foi recusado por um administrador.
             </p>
             <p className="text-sm text-muted-foreground">
-              Please contact your administrator if you believe this is an error.
+              Entre em contato com seu administrador se você acredita que isso é um erro.
             </p>
             {user?.email && (
               <div className="mt-4 p-3 bg-muted rounded-md">
-                <p className="text-sm font-medium">Your Email</p>
+                <p className="text-sm font-medium">Seu Email</p>
                 <p className="text-sm text-muted-foreground" data-testid="text-user-email">
                   {user.email}
                 </p>
@@ -46,7 +46,7 @@ export default function Rejected() {
             data-testid="button-logout"
           >
             <LogOut className="w-4 h-4 mr-2" />
-            Sign Out
+            Sair
           </Button>
         </CardContent>
       </Card>

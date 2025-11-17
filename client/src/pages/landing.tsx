@@ -15,7 +15,7 @@ export default function Landing() {
             Go3Axe Task Manager
           </h1>
           <p className="text-xl text-muted-foreground">
-            Professional multi-user task management for your team
+            Gerenciamento profissional de tarefas multi-usuário para sua equipe
           </p>
         </div>
 
@@ -23,9 +23,9 @@ export default function Landing() {
           <Card>
             <CardHeader>
               <CheckCircle className="w-10 h-10 mb-2 text-primary" />
-              <CardTitle>Task Management</CardTitle>
+              <CardTitle>Gerenciamento de Tarefas</CardTitle>
               <CardDescription>
-                Create, assign, and track tasks across your entire team
+                Crie, atribua e acompanhe tarefas em toda sua equipe
               </CardDescription>
             </CardHeader>
           </Card>
@@ -33,9 +33,9 @@ export default function Landing() {
           <Card>
             <CardHeader>
               <Users className="w-10 h-10 mb-2 text-primary" />
-              <CardTitle>Team Collaboration</CardTitle>
+              <CardTitle>Colaboração em Equipe</CardTitle>
               <CardDescription>
-                Work together with real-time updates and notifications
+                Trabalhe junto com atualizações em tempo real e notificações
               </CardDescription>
             </CardHeader>
           </Card>
@@ -43,9 +43,9 @@ export default function Landing() {
           <Card>
             <CardHeader>
               <BarChart3 className="w-10 h-10 mb-2 text-primary" />
-              <CardTitle>Analytics Dashboard</CardTitle>
+              <CardTitle>Dashboard Analytics</CardTitle>
               <CardDescription>
-                Track progress with detailed metrics and reports
+                Acompanhe o progresso com métricas e relatórios detalhados
               </CardDescription>
             </CardHeader>
           </Card>
@@ -53,9 +53,9 @@ export default function Landing() {
 
         <Card className="w-full max-w-md mx-auto">
           <CardHeader className="text-center">
-            <CardTitle>Get Started</CardTitle>
+            <CardTitle>Começar</CardTitle>
             <CardDescription>
-              Sign in with your preferred method to access the task manager
+              Entre com seu método preferido para acessar o gerenciador de tarefas
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -65,10 +65,10 @@ export default function Landing() {
               size="lg"
               data-testid="button-login"
             >
-              Sign In with Replit Auth
+              Entrar com Replit Auth
             </Button>
             <p className="text-sm text-center text-muted-foreground">
-              New users will need admin approval before accessing the system
+              Novos usuários precisam de aprovação do admin antes de acessar o sistema
             </p>
           </CardContent>
         </Card>
