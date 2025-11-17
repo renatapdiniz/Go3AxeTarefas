@@ -37,6 +37,7 @@ export const tasks = pgTable("tasks", {
   description: text("description"),
   dueDate: timestamp("due_date"),
   status: taskStatusEnum("status").default("todo").notNull(),
+  tags: text("tags").array().default(sql`ARRAY[]::text[]`).notNull(),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   companyId: varchar("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
   assignedToUserId: varchar("assigned_to_user_id").references(() => users.id, { onDelete: "set null" }),
@@ -54,6 +55,7 @@ export const insertTaskSchema = createInsertSchema(tasks, {
   description: z.string().optional(),
   dueDate: z.string().optional().transform((val) => val ? new Date(val) : undefined),
   status: z.enum(["todo", "in_progress", "completed"]).default("todo"),
+  tags: z.array(z.string()).default([]),
   companyId: z.string().min(1, "Empresa é obrigatória"),
   assignedToUserId: z.string().optional(),
 }).omit({

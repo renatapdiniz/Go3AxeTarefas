@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Pencil, Trash2, Calendar, Building2, UserCircle } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Pencil, Trash2, Calendar, Building2, UserCircle, Tag } from "lucide-react";
 import { StatusBadge } from "./status-badge";
 import type { TaskWithDetails } from "@shared/schema";
 import { format } from "date-fns";
@@ -19,7 +20,24 @@ export function TaskCard({ task, onEdit, onDelete }: TaskCardProps) {
           <h3 className="text-lg font-semibold text-card-foreground mb-2 break-words">
             {task.title}
           </h3>
-          <StatusBadge status={task.status} />
+          <div className="flex flex-wrap gap-2 items-center">
+            <StatusBadge status={task.status} />
+            {task.tags && task.tags.length > 0 && (
+              <>
+                {task.tags.map((tag) => (
+                  <Badge
+                    key={tag}
+                    variant="outline"
+                    className="text-xs gap-1"
+                    data-testid={`task-tag-${tag}`}
+                  >
+                    <Tag className="w-3 h-3" />
+                    {tag}
+                  </Badge>
+                ))}
+              </>
+            )}
+          </div>
         </div>
         <div className="flex gap-2 ml-4 flex-shrink-0">
           <Button

@@ -21,12 +21,16 @@ import type { TaskWithDetails, Company, User, InsertTask } from "@shared/schema"
 
 type TaskStatus = "all" | "todo" | "in_progress" | "completed";
 
+type SortOption = "dueDate" | "createdAt" | "title" | "status";
+
 export default function TeamTasks() {
   useWebSocket();
   const { toast } = useToast();
   const [selectedStatus, setSelectedStatus] = useState<TaskStatus>("all");
   const [selectedCompany, setSelectedCompany] = useState<string>("all");
   const [selectedAssignee, setSelectedAssignee] = useState<string>("all");
+  const [selectedTag, setSelectedTag] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<SortOption>("dueDate");
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<TaskWithDetails | undefined>();
@@ -133,6 +137,11 @@ export default function TeamTasks() {
     }
   };
 
+  // Get all unique tags from tasks
+  const allTags = Array.from(
+    new Set(tasks.flatMap((task) => task.tags || []))
+  ).sort();
+
   // Apply filters
   const filteredTasks = tasks.filter((task) => {
     if (selectedStatus !== "all" && task.status !== selectedStatus) return false;
@@ -141,11 +150,32 @@ export default function TeamTasks() {
       if (selectedAssignee === "unassigned" && task.assignedToUserId !== null) return false;
       if (selectedAssignee !== "unassigned" && task.assignedToUserId !== selectedAssignee) return false;
     }
+    if (selectedTag !== "all" && !(task.tags || []).includes(selectedTag)) return false;
     return true;
   });
 
+  // Apply sorting
+  const sortedTasks = [...filteredTasks].sort((a, b) => {
+    switch (sortBy) {
+      case "dueDate":
+        if (!a.dueDate && !b.dueDate) return 0;
+        if (!a.dueDate) return 1;
+        if (!b.dueDate) return -1;
+        return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+      case "createdAt":
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      case "title":
+        return a.title.localeCompare(b.title);
+      case "status":
+        const statusOrder = { todo: 0, in_progress: 1, completed: 2 };
+        return statusOrder[a.status] - statusOrder[b.status];
+      default:
+        return 0;
+    }
+  });
+
   const isLoading = isLoadingTasks;
-  const isEmpty = filteredTasks.length === 0;
+  const isEmpty = sortedTasks.length === 0;
 
   return (
     <div className="h-screen flex flex-col">
@@ -221,6 +251,36 @@ export default function TeamTasks() {
                 ))}
               </SelectContent>
             </Select>
+
+            {/* Tag Filter */}
+            {allTags.length > 0 && (
+              <Select value={selectedTag} onValueChange={setSelectedTag}>
+                <SelectTrigger className="w-full sm:w-[200px]" data-testid="filter-tag">
+                  <SelectValue placeholder="Tag" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas as Tags</SelectItem>
+                  {allTags.map((tag) => (
+                    <SelectItem key={tag} value={tag}>
+                      {tag}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+
+            {/* Sort By */}
+            <Select value={sortBy} onValueChange={(value) => setSortBy(value as SortOption)}>
+              <SelectTrigger className="w-full sm:w-[200px]" data-testid="select-sort">
+                <SelectValue placeholder="Ordenar por" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="dueDate">Data de Vencimento</SelectItem>
+                <SelectItem value="createdAt">Data de Criação</SelectItem>
+                <SelectItem value="title">Título (A-Z)</SelectItem>
+                <SelectItem value="status">Status</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
@@ -255,7 +315,7 @@ export default function TeamTasks() {
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredTasks.map((task) => (
+                {sortedTasks.map((task) => (
                   <TaskCard
                     key={task.id}
                     task={task}

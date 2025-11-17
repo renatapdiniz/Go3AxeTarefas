@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
+import { GlobalSearch } from "@/components/global-search";
 import { useAuth } from "@/hooks/use-auth";
 import MyTasks from "@/pages/my-tasks";
 import TeamTasks from "@/pages/team-tasks";
@@ -37,8 +38,11 @@ function AppContent() {
       <div className="flex h-screen w-full">
         <AppSidebar userId={userId} />
         <div className="flex flex-col flex-1 min-w-0">
-          <header className="flex items-center justify-between p-4 border-b border-border bg-background sticky top-0 z-10">
+          <header className="flex items-center justify-between gap-4 p-4 border-b border-border bg-background sticky top-0 z-10">
             <SidebarTrigger data-testid="button-sidebar-toggle" />
+            <div className="flex-1 max-w-md">
+              <GlobalSearch />
+            </div>
           </header>
           <main className="flex-1 overflow-hidden bg-background">
             <Router />

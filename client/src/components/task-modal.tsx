@@ -7,6 +7,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
@@ -27,10 +28,17 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { useEffect } from "react";
+import { Badge } from "@/components/ui/badge";
+import { X } from "lucide-react";
+import { useEffect, useState } from "react";
+
+const SUGGESTED_TAGS = ["Marketing", "Desenvolvimento", "Financeiro", "Suporte", "Vendas", "RH", "Design", "Operações"];
 
 // Form data type (uses string for dueDate instead of Date)
-type TaskFormData = Omit<InsertTask, 'dueDate'> & { dueDate?: string };
+type TaskFormData = Omit<InsertTask, 'dueDate'> & { 
+  dueDate?: string;
+  tags: string[];
+};
 
 interface TaskModalProps {
   open: boolean;
@@ -60,58 +68,78 @@ export function TaskModal({
     defaultValues: {
       title: "",
       description: "",
-      dueDate: "",
+      dueDate: undefined,
       status: "todo",
-      companyId: "",
-      assignedToUserId: "",
+      tags: [],
+      companyId: companies[0]?.id || "",
+      assignedToUserId: undefined,
     },
   });
+
+  const [tagInput, setTagInput] = useState("");
 
   useEffect(() => {
     if (task) {
       form.reset({
         title: task.title,
         description: task.description || "",
-        dueDate: task.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : "",
+        dueDate: task.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : undefined,
         status: task.status,
+        tags: task.tags || [],
         companyId: task.companyId,
-        assignedToUserId: task.assignedToUserId || "",
+        assignedToUserId: task.assignedToUserId || "unassigned",
       });
     } else {
       form.reset({
         title: "",
         description: "",
-        dueDate: "",
+        dueDate: undefined,
         status: "todo",
-        companyId: "",
-        assignedToUserId: "",
+        tags: [],
+        companyId: companies[0]?.id || "",
+        assignedToUserId: undefined,
       });
     }
+    setTagInput("");
   }, [task, form, open]);
 
   const handleSubmit = (data: TaskFormData) => {
-    // Send dates as ISO strings and normalize empty string to undefined
-    const submitData: InsertTask = {
+    // Prepare data for submission - Zod will transform dueDate string to Date
+    const submitData = {
       title: data.title,
       status: data.status,
+      tags: data.tags || [],
       companyId: data.companyId,
       description: data.description,
-      dueDate: data.dueDate ? new Date(data.dueDate).toISOString() : undefined,
-      assignedToUserId: data.assignedToUserId || undefined, // Normalize empty string to undefined
-    };
+      dueDate: data.dueDate || undefined, // Send as string, Zod will transform
+      assignedToUserId: data.assignedToUserId === "unassigned" ? undefined : data.assignedToUserId, // Handle "unassigned" value
+    } as InsertTask;
     onSubmit(submitData);
     form.reset();
+    setTagInput("");
+  };
+
+  const addTag = (tag: string, currentTags: string[]) => {
+    const trimmedTag = tag.trim();
+    if (trimmedTag && !currentTags.includes(trimmedTag)) {
+      return [...currentTags, trimmedTag];
+    }
+    return currentTags;
+  };
+
+  const removeTag = (tagToRemove: string, currentTags: string[]) => {
+    return currentTags.filter(tag => tag !== tagToRemove);
   };
 
   return (
     <Dialog open={open} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[500px]" data-testid="dialog-task" aria-describedby="task-form-description">
+      <DialogContent className="sm:max-w-[500px]" data-testid="dialog-task">
         <DialogHeader>
           <DialogTitle>{task ? "Editar Tarefa" : "Nova Tarefa"}</DialogTitle>
+          <DialogDescription>
+            {task ? "Edite os campos abaixo para atualizar a tarefa" : "Preencha os campos abaixo para criar uma nova tarefa"}
+          </DialogDescription>
         </DialogHeader>
-        <p id="task-form-description" className="sr-only">
-          {task ? "Formulário para editar uma tarefa existente" : "Formulário para criar uma nova tarefa"}
-        </p>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
             <FormField
@@ -189,7 +217,7 @@ export function TaskModal({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="">Ninguém</SelectItem>
+                      <SelectItem value="unassigned">Ninguém</SelectItem>
                       {users.map((user) => (
                         <SelectItem key={user.id} value={user.id}>
                           {user.id.substring(0, 8)}...
@@ -197,6 +225,95 @@ export function TaskModal({
                       ))}
                     </SelectContent>
                   </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="tags"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Tags / Categorias</FormLabel>
+                  <FormControl>
+                    <div className="space-y-2">
+                      <div className="flex gap-2">
+                        <Input
+                          value={tagInput}
+                          onChange={(e) => setTagInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              const newTags = addTag(tagInput, field.value || []);
+                              field.onChange(newTags);
+                              setTagInput("");
+                            }
+                          }}
+                          placeholder="Digite uma tag e pressione Enter"
+                          data-testid="input-task-tags"
+                        />
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => {
+                            const newTags = addTag(tagInput, field.value || []);
+                            field.onChange(newTags);
+                            setTagInput("");
+                          }}
+                          data-testid="button-add-tag"
+                        >
+                          Adicionar
+                        </Button>
+                      </div>
+                      
+                      {field.value && field.value.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {field.value.map((tag) => (
+                            <Badge
+                              key={tag}
+                              variant="secondary"
+                              className="gap-1"
+                              data-testid={`badge-tag-${tag}`}
+                            >
+                              {tag}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const newTags = removeTag(tag, field.value || []);
+                                  field.onChange(newTags);
+                                }}
+                                className="hover-elevate rounded-sm"
+                                data-testid={`button-remove-tag-${tag}`}
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="pt-1">
+                        <p className="text-xs text-muted-foreground mb-2">Sugestões:</p>
+                        <div className="flex flex-wrap gap-2">
+                          {SUGGESTED_TAGS.filter(tag => !field.value?.includes(tag)).map((tag) => (
+                            <Badge
+                              key={tag}
+                              variant="outline"
+                              className="cursor-pointer hover-elevate"
+                              onClick={() => {
+                                const newTags = addTag(tag, field.value || []);
+                                field.onChange(newTags);
+                              }}
+                              data-testid={`badge-suggested-tag-${tag}`}
+                            >
+                              + {tag}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
