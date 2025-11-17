@@ -1,15 +1,224 @@
-import type { Express } from "express";
+import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
+import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
+import { insertCompanySchema, insertTaskSchema, updateTaskSchema } from "@shared/schema";
+import session from "express-session";
+import createMemoryStore from "memorystore";
+
+const MemoryStore = createMemoryStore(session);
+
+// Extend Express session to include userId
+declare module "express-session" {
+  interface SessionData {
+    userId: string;
+  }
+}
+
+// WebSocket clients storage
+const wsClients = new Set<WebSocket>();
+
+export function broadcast(message: any) {
+  const data = JSON.stringify(message);
+  wsClients.forEach((client) => {
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(data);
+    }
+  });
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  // Configure session middleware
+  app.use(
+    session({
+      secret: process.env.SESSION_SECRET || "go3axe-task-manager-secret",
+      resave: false,
+      saveUninitialized: true,
+      store: new MemoryStore({
+        checkPeriod: 86400000, // 24h
+      }),
+      cookie: {
+        maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+      },
+    })
+  );
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // Authentication middleware - creates user if not exists
+  app.use(async (req: Request, res: Response, next) => {
+    if (!req.session.userId) {
+      const user = await storage.createUser();
+      req.session.userId = user.id;
+    }
+    next();
+  });
+
+  // Get current user info
+  app.get("/api/auth/me", async (req: Request, res: Response) => {
+    const userId = req.session.userId;
+    if (!userId) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+
+    const user = await storage.getUser(userId);
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    res.json(user);
+  });
+
+  // Company routes
+  app.get("/api/companies", async (req: Request, res: Response) => {
+    try {
+      const companies = await storage.getCompanies();
+      res.json(companies);
+    } catch (error) {
+      console.error("Error fetching companies:", error);
+      res.status(500).json({ error: "Failed to fetch companies" });
+    }
+  });
+
+  app.get("/api/companies/:id", async (req: Request, res: Response) => {
+    try {
+      const company = await storage.getCompany(req.params.id);
+      if (!company) {
+        return res.status(404).json({ error: "Company not found" });
+      }
+      res.json(company);
+    } catch (error) {
+      console.error("Error fetching company:", error);
+      res.status(500).json({ error: "Failed to fetch company" });
+    }
+  });
+
+  app.post("/api/companies", async (req: Request, res: Response) => {
+    try {
+      const data = insertCompanySchema.parse(req.body);
+      const company = await storage.createCompany(data);
+      broadcast({ type: "company_created", data: company });
+      res.status(201).json(company);
+    } catch (error) {
+      console.error("Error creating company:", error);
+      res.status(400).json({ error: "Invalid company data" });
+    }
+  });
+
+  app.put("/api/companies/:id", async (req: Request, res: Response) => {
+    try {
+      const data = insertCompanySchema.parse(req.body);
+      const company = await storage.updateCompany(req.params.id, data);
+      if (!company) {
+        return res.status(404).json({ error: "Company not found" });
+      }
+      broadcast({ type: "company_updated", data: company });
+      res.json(company);
+    } catch (error) {
+      console.error("Error updating company:", error);
+      res.status(400).json({ error: "Invalid company data" });
+    }
+  });
+
+  app.delete("/api/companies/:id", async (req: Request, res: Response) => {
+    try {
+      await storage.deleteCompany(req.params.id);
+      broadcast({ type: "company_deleted", data: { id: req.params.id } });
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting company:", error);
+      res.status(500).json({ error: "Failed to delete company" });
+    }
+  });
+
+  // Task routes
+  app.get("/api/tasks", async (req: Request, res: Response) => {
+    try {
+      const userId = req.session.userId!;
+      const tasks = await storage.getTasks(userId);
+      res.json(tasks);
+    } catch (error) {
+      console.error("Error fetching tasks:", error);
+      res.status(500).json({ error: "Failed to fetch tasks" });
+    }
+  });
+
+  app.get("/api/tasks/:id", async (req: Request, res: Response) => {
+    try {
+      const task = await storage.getTask(req.params.id);
+      if (!task) {
+        return res.status(404).json({ error: "Task not found" });
+      }
+      res.json(task);
+    } catch (error) {
+      console.error("Error fetching task:", error);
+      res.status(500).json({ error: "Failed to fetch task" });
+    }
+  });
+
+  app.post("/api/tasks", async (req: Request, res: Response) => {
+    try {
+      const userId = req.session.userId!;
+      const data = insertTaskSchema.parse(req.body);
+      const task = await storage.createTask(userId, data);
+      broadcast({ type: "task_created", data: task, userId });
+      res.status(201).json(task);
+    } catch (error) {
+      console.error("Error creating task:", error);
+      res.status(400).json({ error: "Invalid task data" });
+    }
+  });
+
+  app.put("/api/tasks/:id", async (req: Request, res: Response) => {
+    try {
+      const userId = req.session.userId!;
+      const data = updateTaskSchema.parse(req.body);
+      const task = await storage.updateTask(req.params.id, userId, data);
+      if (!task) {
+        return res.status(404).json({ error: "Task not found" });
+      }
+      broadcast({ type: "task_updated", data: task, userId });
+      res.json(task);
+    } catch (error) {
+      console.error("Error updating task:", error);
+      res.status(400).json({ error: "Invalid task data" });
+    }
+  });
+
+  app.delete("/api/tasks/:id", async (req: Request, res: Response) => {
+    try {
+      const userId = req.session.userId!;
+      await storage.deleteTask(req.params.id, userId);
+      broadcast({ type: "task_deleted", data: { id: req.params.id }, userId });
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting task:", error);
+      res.status(500).json({ error: "Failed to delete task" });
+    }
+  });
 
   const httpServer = createServer(app);
+
+  // Setup WebSocket server on specific path to avoid conflicts with Vite HMR
+  const wss = new WebSocketServer({ 
+    server: httpServer,
+    path: "/api/ws"
+  });
+
+  wss.on("connection", (ws: WebSocket) => {
+    console.log("WebSocket client connected to /api/ws");
+    wsClients.add(ws);
+
+    ws.on("close", () => {
+      console.log("WebSocket client disconnected from /api/ws");
+      wsClients.delete(ws);
+    });
+
+    ws.on("error", (error) => {
+      console.error("WebSocket error:", error);
+      wsClients.delete(ws);
+    });
+  });
 
   return httpServer;
 }
