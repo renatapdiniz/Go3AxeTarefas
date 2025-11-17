@@ -1,6 +1,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertTaskSchema, type InsertTask, type TaskWithCompany, type Company } from "@shared/schema";
+import { z } from "zod";
+import { insertTaskSchema, type InsertTask, type TaskWithDetails, type Company, type User } from "@shared/schema";
 import {
   Dialog,
   DialogContent,
@@ -28,12 +29,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { useEffect } from "react";
 
+// Form data type (uses string for dueDate instead of Date)
+type TaskFormData = Omit<InsertTask, 'dueDate'> & { dueDate?: string };
+
 interface TaskModalProps {
   open: boolean;
   onClose: () => void;
   onSubmit: (data: InsertTask) => void;
   companies: Company[];
-  task?: TaskWithCompany;
+  users: User[];
+  task?: TaskWithDetails;
   isLoading?: boolean;
 }
 
@@ -42,17 +47,23 @@ export function TaskModal({
   onClose,
   onSubmit,
   companies,
+  users,
   task,
   isLoading,
 }: TaskModalProps) {
-  const form = useForm<InsertTask>({
-    resolver: zodResolver(insertTaskSchema),
+  const formSchema = insertTaskSchema.omit({ dueDate: true }).extend({
+    dueDate: z.string().optional(),
+  });
+
+  const form = useForm<TaskFormData>({
+    resolver: zodResolver(formSchema),
     defaultValues: {
       title: "",
       description: "",
       dueDate: "",
       status: "todo",
       companyId: "",
+      assignedToUserId: "",
     },
   });
 
@@ -64,6 +75,7 @@ export function TaskModal({
         dueDate: task.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : "",
         status: task.status,
         companyId: task.companyId,
+        assignedToUserId: task.assignedToUserId || "",
       });
     } else {
       form.reset({
@@ -72,15 +84,20 @@ export function TaskModal({
         dueDate: "",
         status: "todo",
         companyId: "",
+        assignedToUserId: "",
       });
     }
   }, [task, form, open]);
 
-  const handleSubmit = (data: InsertTask) => {
-    // Convert date string to ISO timestamp if present
-    const submitData = {
-      ...data,
+  const handleSubmit = (data: TaskFormData) => {
+    // Send dates as ISO strings and normalize empty string to undefined
+    const submitData: InsertTask = {
+      title: data.title,
+      status: data.status,
+      companyId: data.companyId,
+      description: data.description,
       dueDate: data.dueDate ? new Date(data.dueDate).toISOString() : undefined,
+      assignedToUserId: data.assignedToUserId || undefined, // Normalize empty string to undefined
     };
     onSubmit(submitData);
     form.reset();
@@ -150,6 +167,32 @@ export function TaskModal({
                       {companies.map((company) => (
                         <SelectItem key={company.id} value={company.id}>
                           {company.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="assignedToUserId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Atribuído a</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value || ""}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-task-assigned-to">
+                        <SelectValue placeholder="Ninguém (opcional)" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="">Ninguém</SelectItem>
+                      {users.map((user) => (
+                        <SelectItem key={user.id} value={user.id}>
+                          {user.id.substring(0, 8)}...
                         </SelectItem>
                       ))}
                     </SelectContent>

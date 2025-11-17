@@ -6,16 +6,19 @@ import {
   type Company,
   type Task,
   type TaskWithCompany,
+  type TaskWithDetails,
   type InsertCompany,
   type InsertTask,
   type UpdateTask
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql as sqlOp } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 export interface IStorage {
   // User operations
   getUser(id: string): Promise<User | undefined>;
+  getUsers(): Promise<User[]>;
   createUser(): Promise<User>;
 
   // Company operations
@@ -26,18 +29,27 @@ export interface IStorage {
   deleteCompany(id: string): Promise<void>;
 
   // Task operations
-  getTasks(userId: string): Promise<TaskWithCompany[]>;
-  getTask(id: string): Promise<TaskWithCompany | undefined>;
-  createTask(userId: string, task: InsertTask): Promise<TaskWithCompany>;
-  updateTask(id: string, userId: string, task: UpdateTask): Promise<TaskWithCompany | undefined>;
+  getTasks(userId: string): Promise<TaskWithDetails[]>;
+  getTeamTasks(): Promise<TaskWithDetails[]>;
+  getTask(id: string): Promise<TaskWithDetails | undefined>;
+  createTask(userId: string, task: InsertTask): Promise<TaskWithDetails>;
+  updateTask(id: string, userId: string, task: UpdateTask): Promise<TaskWithDetails | undefined>;
   deleteTask(id: string, userId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
+  // Aliases for self-joins
+  private creator = alias(users, "creator");
+  private assignedTo = alias(users, "assignedTo");
+
   // User operations
   async getUser(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
     return user || undefined;
+  }
+
+  async getUsers(): Promise<User[]> {
+    return await db.select().from(users).orderBy(users.createdAt);
   }
 
   async createUser(): Promise<User> {
@@ -74,73 +86,148 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Task operations
-  async getTasks(userId: string): Promise<TaskWithCompany[]> {
+  async getTasks(userId: string): Promise<TaskWithDetails[]> {
+    // Return tasks where user is the creator OR the assigned user
     const result = await db
       .select({
         task: tasks,
         company: companies,
+        creator: this.creator,
+        assignedTo: this.assignedTo,
       })
       .from(tasks)
       .leftJoin(companies, eq(tasks.companyId, companies.id))
-      .where(eq(tasks.userId, userId))
+      .leftJoin(this.creator, eq(tasks.userId, this.creator.id))
+      .leftJoin(this.assignedTo, eq(tasks.assignedToUserId, this.assignedTo.id))
+      .where(sqlOp`(${tasks.userId} = ${userId} OR ${tasks.assignedToUserId} = ${userId})`)
       .orderBy(tasks.createdAt);
 
-    return result.map(({ task, company }) => ({
+    return result.map(({ task, company, creator, assignedTo }) => ({
       ...task,
       company: company!,
+      creator: creator!,
+      assignedTo: assignedTo || null,
     }));
   }
 
-  async getTask(id: string): Promise<TaskWithCompany | undefined> {
+  async getTeamTasks(): Promise<TaskWithDetails[]> {
     const result = await db
       .select({
         task: tasks,
         company: companies,
+        creator: this.creator,
+        assignedTo: this.assignedTo,
       })
       .from(tasks)
       .leftJoin(companies, eq(tasks.companyId, companies.id))
+      .leftJoin(this.creator, eq(tasks.userId, this.creator.id))
+      .leftJoin(this.assignedTo, eq(tasks.assignedToUserId, this.assignedTo.id))
+      .orderBy(tasks.createdAt);
+
+    return result.map(({ task, company, creator, assignedTo }) => ({
+      ...task,
+      company: company!,
+      creator: creator!,
+      assignedTo: assignedTo || null,
+    }));
+  }
+
+  async getTask(id: string): Promise<TaskWithDetails | undefined> {
+    const result = await db
+      .select({
+        task: tasks,
+        company: companies,
+        creator: this.creator,
+        assignedTo: this.assignedTo,
+      })
+      .from(tasks)
+      .leftJoin(companies, eq(tasks.companyId, companies.id))
+      .leftJoin(this.creator, eq(tasks.userId, this.creator.id))
+      .leftJoin(this.assignedTo, eq(tasks.assignedToUserId, this.assignedTo.id))
       .where(eq(tasks.id, id));
 
     if (result.length === 0) return undefined;
 
-    const { task, company } = result[0];
+    const { task, company, creator, assignedTo } = result[0];
     return {
       ...task,
       company: company!,
+      creator: creator!,
+      assignedTo: assignedTo || null,
     };
   }
 
-  async createTask(userId: string, insertTask: InsertTask): Promise<TaskWithCompany> {
+  async createTask(userId: string, insertTask: InsertTask): Promise<TaskWithDetails> {
     const [task] = await db
       .insert(tasks)
       .values({ ...insertTask, userId })
       .returning();
     
-    const company = await this.getCompany(task.companyId);
+    const result = await db
+      .select({
+        company: companies,
+        creator: this.creator,
+        assignedTo: this.assignedTo,
+      })
+      .from(tasks)
+      .leftJoin(companies, eq(tasks.companyId, companies.id))
+      .leftJoin(this.creator, eq(tasks.userId, this.creator.id))
+      .leftJoin(this.assignedTo, eq(tasks.assignedToUserId, this.assignedTo.id))
+      .where(eq(tasks.id, task.id));
+
+    const { company, creator, assignedTo } = result[0];
     return {
       ...task,
       company: company!,
+      creator: creator!,
+      assignedTo: assignedTo || null,
     };
   }
 
-  async updateTask(id: string, userId: string, updateTask: UpdateTask): Promise<TaskWithCompany | undefined> {
+  async updateTask(id: string, userId: string, updateTask: UpdateTask): Promise<TaskWithDetails | undefined> {
+    // Allow update if user is the creator OR the assigned user
     const [task] = await db
       .update(tasks)
       .set({ ...updateTask, updatedAt: new Date() })
-      .where(and(eq(tasks.id, id), eq(tasks.userId, userId)))
+      .where(
+        and(
+          eq(tasks.id, id),
+          sqlOp`(${tasks.userId} = ${userId} OR ${tasks.assignedToUserId} = ${userId})`
+        )
+      )
       .returning();
     
     if (!task) return undefined;
     
-    const company = await this.getCompany(task.companyId);
+    const result = await db
+      .select({
+        company: companies,
+        creator: this.creator,
+        assignedTo: this.assignedTo,
+      })
+      .from(tasks)
+      .leftJoin(companies, eq(tasks.companyId, companies.id))
+      .leftJoin(this.creator, eq(tasks.userId, this.creator.id))
+      .leftJoin(this.assignedTo, eq(tasks.assignedToUserId, this.assignedTo.id))
+      .where(eq(tasks.id, task.id));
+
+    const { company, creator, assignedTo } = result[0];
     return {
       ...task,
       company: company!,
+      creator: creator!,
+      assignedTo: assignedTo || null,
     };
   }
 
   async deleteTask(id: string, userId: string): Promise<void> {
-    await db.delete(tasks).where(and(eq(tasks.id, id), eq(tasks.userId, userId)));
+    // Allow delete if user is the creator OR the assigned user
+    await db.delete(tasks).where(
+      and(
+        eq(tasks.id, id),
+        sqlOp`(${tasks.userId} = ${userId} OR ${tasks.assignedToUserId} = ${userId})`
+      )
+    );
   }
 }
 

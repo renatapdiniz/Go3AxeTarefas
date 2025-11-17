@@ -2,7 +2,22 @@
 
 ## Overview
 
-Go3Axe Task Manager is an internal web application for managing client projects and team collaboration. The system provides a centralized platform for managing client companies (shared across all users) and individual user tasks linked to those companies. Built with a modern tech stack featuring React, Express, and PostgreSQL, the application emphasizes real-time collaboration through WebSocket integration and a dark-mode focused user interface with emerald green accents.
+Go3Axe Task Manager is an internal web application for managing client projects and team collaboration. The system provides a centralized platform for managing client companies (shared across all users) and collaborative task management with assignment capabilities. Built with a modern tech stack featuring React, Express, and PostgreSQL, the application emphasizes real-time collaboration through WebSocket integration and a dark-mode focused user interface with emerald green accents.
+
+## Product Phases Completed
+
+### Phase 1: Basic Task Management ✅
+- FR01: Automatic user authentication with session-based system
+- FR02: User identification display (UID in sidebar)
+- FR03: Company management (CRUD for client companies)
+- FR04: Task creation with company linkage
+- FR05: Task editing and deletion
+- FR06: Status-based filtering (To Do, In Progress, Completed)
+
+### Phase 2: Multi-User Collaboration ✅
+- FR07: Task assignment to users with dropdown selection
+- FR08: Team task visualization (all tasks viewable by all users)
+- FR09: Advanced filtering (Status, Company, Assigned User)
 
 ## User Preferences
 
@@ -20,7 +35,10 @@ Preferred communication style: Simple, everyday language.
 
 **State Management**: TanStack Query (React Query) for server state management with custom query client configuration. Queries are set to never refetch automatically (staleTime: Infinity) to optimize performance and reduce unnecessary network calls. WebSocket integration triggers selective cache invalidation.
 
-**Routing**: Wouter for lightweight client-side routing, supporting main pages for task management and company management.
+**Routing**: Wouter for lightweight client-side routing, supporting pages for:
+- My Tasks (/) - User's personal tasks
+- Team Tasks (/team-tasks) - All team tasks with advanced filters
+- Companies (/companies) - Company management
 
 **Form Handling**: React Hook Form with Zod validation using @hookform/resolvers for type-safe form management.
 
@@ -34,8 +52,10 @@ Preferred communication style: Simple, everyday language.
 
 **API Design**: RESTful API structure with routes for:
 - User authentication (auto-creation on session start)
+- User listing (GET /api/users) for assignment dropdowns
 - Company CRUD operations (shared global resource)
-- Task CRUD operations (user-scoped with company associations)
+- Task CRUD operations with company and user associations
+- Team task viewing (GET /api/team/tasks) for collaborative task management
 
 **Middleware Pipeline**: JSON body parsing with raw body preservation, request logging with duration tracking, and session authentication on all requests.
 
@@ -46,7 +66,7 @@ Preferred communication style: Simple, everyday language.
 **Schema Design**:
 - **Users Table**: Simple UUID-based user records created automatically on first session
 - **Companies Table**: Global shared resource with name and description, not user-scoped
-- **Tasks Table**: User-scoped records with foreign keys to both users and companies, includes status enum (todo, in_progress, completed), due dates, and timestamps
+- **Tasks Table**: Records with foreign keys to users (creator) and companies, includes status enum (todo, in_progress, completed), due dates, assigned user (nullable), and timestamps. Both the creator and assigned user can edit/delete tasks.
 
 **Migration Strategy**: Drizzle Kit for schema management with migrations stored in /migrations directory.
 

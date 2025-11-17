@@ -7,6 +7,7 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { useAuth } from "@/hooks/use-auth";
 import MyTasks from "@/pages/my-tasks";
+import TeamTasks from "@/pages/team-tasks";
 import Companies from "@/pages/companies";
 import NotFound from "@/pages/not-found";
 
@@ -14,6 +15,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={MyTasks} />
+      <Route path="/team-tasks" component={TeamTasks} />
       <Route path="/companies" component={Companies} />
       <Route component={NotFound} />
     </Switch>

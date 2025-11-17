@@ -69,6 +69,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(user);
   });
 
+  // Get all users (for assignment dropdown)
+  app.get("/api/users", async (req: Request, res: Response) => {
+    try {
+      const users = await storage.getUsers();
+      res.json(users);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ error: "Failed to fetch users" });
+    }
+  });
+
   // Company routes
   app.get("/api/companies", async (req: Request, res: Response) => {
     try {
@@ -140,6 +151,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching tasks:", error);
       res.status(500).json({ error: "Failed to fetch tasks" });
+    }
+  });
+
+  // Get all team tasks (not filtered by user)
+  app.get("/api/team/tasks", async (req: Request, res: Response) => {
+    try {
+      const tasks = await storage.getTeamTasks();
+      res.json(tasks);
+    } catch (error) {
+      console.error("Error fetching team tasks:", error);
+      res.status(500).json({ error: "Failed to fetch team tasks" });
     }
   });
 

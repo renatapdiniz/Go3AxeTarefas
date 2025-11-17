@@ -19,6 +19,11 @@ const menuItems = [
     icon: Home,
   },
   {
+    title: "Tarefas da Equipe",
+    url: "/team-tasks",
+    icon: Users,
+  },
+  {
     title: "Empresas",
     url: "/companies",
     icon: Building2,

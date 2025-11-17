@@ -1,14 +1,14 @@
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Pencil, Trash2, Calendar, Building2 } from "lucide-react";
+import { Pencil, Trash2, Calendar, Building2, UserCircle } from "lucide-react";
 import { StatusBadge } from "./status-badge";
-import type { TaskWithCompany } from "@shared/schema";
+import type { TaskWithDetails } from "@shared/schema";
 import { format } from "date-fns";
 
 interface TaskCardProps {
-  task: TaskWithCompany;
-  onEdit: (task: TaskWithCompany) => void;
-  onDelete: (task: TaskWithCompany) => void;
+  task: TaskWithDetails;
+  onEdit: (task: TaskWithDetails) => void;
+  onDelete: (task: TaskWithDetails) => void;
 }
 
 export function TaskCard({ task, onEdit, onDelete }: TaskCardProps) {
@@ -55,6 +55,14 @@ export function TaskCard({ task, onEdit, onDelete }: TaskCardProps) {
             <div className="flex items-center gap-2">
               <Calendar className="w-4 h-4" />
               <span>{format(new Date(task.dueDate), "dd/MM/yyyy")}</span>
+            </div>
+          )}
+          {task.assignedTo && (
+            <div className="flex items-center gap-2" data-testid={`assigned-to-${task.id}`}>
+              <UserCircle className="w-4 h-4" />
+              <span className="text-sm">
+                Atribuído: <span className="text-primary font-mono">{task.assignedTo.id.substring(0, 12)}</span>
+              </span>
             </div>
           )}
         </div>

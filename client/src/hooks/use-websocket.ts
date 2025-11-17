@@ -31,6 +31,7 @@ export function useWebSocket() {
           case "task_updated":
           case "task_deleted":
             queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+            queryClient.invalidateQueries({ queryKey: ["/api/team/tasks"] });
             break;
         }
       } catch (error) {

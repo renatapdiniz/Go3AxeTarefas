@@ -10,7 +10,7 @@ import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { TaskWithCompany, Company, InsertTask } from "@shared/schema";
+import type { TaskWithDetails, Company, User, InsertTask } from "@shared/schema";
 
 type TaskStatus = "all" | "todo" | "in_progress" | "completed";
 
@@ -20,15 +20,19 @@ export default function MyTasks() {
   const [selectedStatus, setSelectedStatus] = useState<TaskStatus>("all");
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [selectedTask, setSelectedTask] = useState<TaskWithCompany | undefined>();
-  const [taskToDelete, setTaskToDelete] = useState<TaskWithCompany | undefined>();
+  const [selectedTask, setSelectedTask] = useState<TaskWithDetails | undefined>();
+  const [taskToDelete, setTaskToDelete] = useState<TaskWithDetails | undefined>();
 
-  const { data: tasks = [], isLoading: isLoadingTasks } = useQuery<TaskWithCompany[]>({
+  const { data: tasks = [], isLoading: isLoadingTasks } = useQuery<TaskWithDetails[]>({
     queryKey: ["/api/tasks"],
   });
 
   const { data: companies = [] } = useQuery<Company[]>({
     queryKey: ["/api/companies"],
+  });
+
+  const { data: users = [] } = useQuery<User[]>({
+    queryKey: ["/api/users"],
   });
 
   const createTaskMutation = useMutation({
@@ -95,7 +99,7 @@ export default function MyTasks() {
     createTaskMutation.mutate(data);
   };
 
-  const handleEditTask = (task: TaskWithCompany) => {
+  const handleEditTask = (task: TaskWithDetails) => {
     setSelectedTask(task);
     setIsTaskModalOpen(true);
   };
@@ -106,7 +110,7 @@ export default function MyTasks() {
     }
   };
 
-  const handleDeleteClick = (task: TaskWithCompany) => {
+  const handleDeleteClick = (task: TaskWithDetails) => {
     setTaskToDelete(task);
     setIsDeleteDialogOpen(true);
   };
@@ -218,6 +222,7 @@ export default function MyTasks() {
           }}
           onSubmit={selectedTask ? handleUpdateTask : handleCreateTask}
           companies={companies}
+          users={users}
           task={selectedTask}
           isLoading={createTaskMutation.isPending || updateTaskMutation.isPending}
         />

@@ -39,6 +39,7 @@ export const tasks = pgTable("tasks", {
   status: taskStatusEnum("status").default("todo").notNull(),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   companyId: varchar("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+  assignedToUserId: varchar("assigned_to_user_id").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -49,6 +50,7 @@ export const insertTaskSchema = createInsertSchema(tasks, {
   dueDate: z.string().optional().transform((val) => val ? new Date(val) : undefined),
   status: z.enum(["todo", "in_progress", "completed"]).default("todo"),
   companyId: z.string().min(1, "Empresa é obrigatória"),
+  assignedToUserId: z.string().optional(),
 }).omit({
   id: true,
   createdAt: true,
@@ -60,5 +62,10 @@ export const updateTaskSchema = insertTaskSchema.partial();
 
 export type Task = typeof tasks.$inferSelect;
 export type TaskWithCompany = Task & { company: Company };
+export type TaskWithDetails = Task & { 
+  company: Company;
+  assignedTo: User | null;
+  creator: User;
+};
 export type InsertTask = z.infer<typeof insertTaskSchema>;
 export type UpdateTask = z.infer<typeof updateTaskSchema>;
