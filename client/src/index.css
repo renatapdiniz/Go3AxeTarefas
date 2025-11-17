@@ -1,3 +1,19 @@
+@font-face {
+  font-family: 'Grandis Extended';
+  src: url('/attached_assets/grandis-extended-light_1763423112603.otf') format('opentype');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Grandis Extended';
+  src: url('/attached_assets/grandis-extended-bold_1763423101313.otf') format('opentype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -43,7 +59,7 @@
   --chart-3: 280 65% 35%;
   --chart-4: 35 80% 30%;
   --chart-5: 340 75% 32%;
-  --font-sans: 'Barlow Condensed', sans-serif;
+  --font-sans: 'Grandis Extended', sans-serif;
   --font-serif: Georgia, serif;
   --font-mono: ui-monospace, monospace;
   --radius: .5rem;

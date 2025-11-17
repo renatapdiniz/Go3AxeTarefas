@@ -10,7 +10,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import iconLogo from "@assets/Design sem nome (1)_1763421703150.png";
+import logo from "@assets/logo go3axe (1)_1763423161784.png";
 
 const registerSchema = z.object({
   email: z.string().email("Email inválido"),
@@ -70,9 +70,9 @@ export default function Register() {
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
             <img 
-              src={iconLogo} 
-              alt="Go3Axe" 
-              className="w-16 h-16"
+              src={logo} 
+              alt="Go3Axe - Soluções Comerciais" 
+              className="h-16 w-auto"
               data-testid="img-logo"
             />
           </div>

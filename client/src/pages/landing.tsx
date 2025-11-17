@@ -2,7 +2,7 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { CheckCircle, Users, BarChart3, LogIn, UserPlus } from "lucide-react";
-import fullLogo from "@assets/logo go3axe_1763421703152.jpg";
+import logo from "@assets/logo go3axe (1)_1763423161784.png";
 
 export default function Landing() {
   return (
@@ -11,9 +11,9 @@ export default function Landing() {
         <div className="text-center space-y-4">
           <div className="flex justify-center mb-6">
             <img 
-              src={fullLogo} 
+              src={logo} 
               alt="Go3Axe - Soluções Comerciais" 
-              className="h-20 md:h-24 w-auto"
+              className="h-24 md:h-28 w-auto"
               data-testid="img-logo"
             />
           </div>

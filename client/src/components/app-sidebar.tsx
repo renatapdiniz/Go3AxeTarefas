@@ -20,8 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { UserProfileModal } from "@/components/user-profile-modal";
 import { useAuth } from "@/hooks/use-auth";
 import type { User } from "@shared/schema";
-import iconLogo from "@assets/Design sem nome (1)_1763421703150.png";
-import fullLogo from "@assets/logo go3axe_1763421703152.jpg";
+import logo from "@assets/logo go3axe (1)_1763423161784.png";
 
 const menuItems = [
   {
@@ -87,25 +86,14 @@ export function AppSidebar({ userId }: AppSidebarProps) {
   return (
     <Sidebar>
       <SidebarHeader className="p-6 border-b border-sidebar-border">
-        {state === "collapsed" || state === "mobile" ? (
-          <div className="flex justify-center">
-            <img 
-              src={iconLogo} 
-              alt="Go3Axe" 
-              className="w-10 h-10"
-              data-testid="img-logo-icon"
-            />
-          </div>
-        ) : (
-          <div className="flex justify-center">
-            <img 
-              src={fullLogo} 
-              alt="Go3Axe - Soluções Comerciais" 
-              className="h-12 w-auto"
-              data-testid="img-logo-full"
-            />
-          </div>
-        )}
+        <div className="flex justify-center">
+          <img 
+            src={logo} 
+            alt="Go3Axe - Soluções Comerciais" 
+            className={state === "collapsed" || state === "mobile" ? "h-8 w-auto" : "h-12 w-auto"}
+            data-testid={state === "collapsed" || state === "mobile" ? "img-logo-icon" : "img-logo-full"}
+          />
+        </div>
         
         {user && (
           <div className="mt-4 p-3 rounded-md bg-sidebar-accent hover-elevate active-elevate-2">
