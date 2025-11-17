@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, pgEnum, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -42,7 +42,12 @@ export const tasks = pgTable("tasks", {
   assignedToUserId: varchar("assigned_to_user_id").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  userIdIdx: index("tasks_user_id_idx").on(table.userId),
+  companyIdIdx: index("tasks_company_id_idx").on(table.companyId),
+  assignedToUserIdIdx: index("tasks_assigned_to_user_id_idx").on(table.assignedToUserId),
+  statusIdx: index("tasks_status_idx").on(table.status),
+}));
 
 export const insertTaskSchema = createInsertSchema(tasks, {
   title: z.string().min(1, "Título é obrigatório"),
