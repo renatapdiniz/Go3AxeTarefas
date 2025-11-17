@@ -1,0 +1,112 @@
+# Go3Axe Task Manager (GTM)
+
+## Overview
+
+Go3Axe Task Manager is an internal web application for managing client projects and team collaboration. The system provides a centralized platform for managing client companies (shared across all users) and individual user tasks linked to those companies. Built with a modern tech stack featuring React, Express, and PostgreSQL, the application emphasizes real-time collaboration through WebSocket integration and a dark-mode focused user interface with emerald green accents.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+
+**Framework**: React 18 with TypeScript, using Vite as the build tool and development server.
+
+**UI Component System**: shadcn/ui component library (New York style variant) built on Radix UI primitives, providing accessible and customizable components. The design system strictly enforces a dark mode theme with emerald-500 (verde neon) as the primary accent color throughout the application.
+
+**Styling Approach**: Tailwind CSS with CSS variables for theming. Custom design tokens defined for backgrounds (slate-900, slate-800), text hierarchy (white, slate-300, slate-400), and the signature emerald accent color. The styling system uses elevation patterns (hover-elevate, active-elevate-2) for interactive elements.
+
+**State Management**: TanStack Query (React Query) for server state management with custom query client configuration. Queries are set to never refetch automatically (staleTime: Infinity) to optimize performance and reduce unnecessary network calls. WebSocket integration triggers selective cache invalidation.
+
+**Routing**: Wouter for lightweight client-side routing, supporting main pages for task management and company management.
+
+**Form Handling**: React Hook Form with Zod validation using @hookform/resolvers for type-safe form management.
+
+### Backend Architecture
+
+**Server Framework**: Express.js with TypeScript, running in ESM mode.
+
+**Session Management**: Express-session with MemoryStore for development. Sessions persist for 30 days and automatically create users on first visit, providing seamless authentication without traditional login.
+
+**Real-time Communication**: WebSocket server implemented using the 'ws' library, broadcasting changes to all connected clients. Events include company and task CRUD operations, triggering client-side query invalidation.
+
+**API Design**: RESTful API structure with routes for:
+- User authentication (auto-creation on session start)
+- Company CRUD operations (shared global resource)
+- Task CRUD operations (user-scoped with company associations)
+
+**Middleware Pipeline**: JSON body parsing with raw body preservation, request logging with duration tracking, and session authentication on all requests.
+
+### Database Architecture
+
+**ORM**: Drizzle ORM with Neon serverless PostgreSQL adapter, providing type-safe database operations.
+
+**Schema Design**:
+- **Users Table**: Simple UUID-based user records created automatically on first session
+- **Companies Table**: Global shared resource with name and description, not user-scoped
+- **Tasks Table**: User-scoped records with foreign keys to both users and companies, includes status enum (todo, in_progress, completed), due dates, and timestamps
+
+**Migration Strategy**: Drizzle Kit for schema management with migrations stored in /migrations directory.
+
+**Connection Pooling**: Uses Neon serverless connection pool with WebSocket constructor for compatibility.
+
+### Design System Principles
+
+**Dark Mode Only**: Application exclusively uses dark backgrounds (slate-900, gray-900) with no light mode toggle, as specified in product requirements.
+
+**Typography**: Inter font family from Google Fonts CDN, with clear hierarchy (2xl-3xl for page titles, xl for sections, lg for cards, monospace for user IDs).
+
+**Spacing System**: Consistent Tailwind spacing units (2, 4, 6, 8) for padding, gaps, and margins.
+
+**Layout Patterns**: Fixed sidebar (w-64 on desktop, full-width drawer on mobile) with flex-based main content area. Card grids use responsive columns (1 on mobile, 2 on tablet, 3 on desktop).
+
+**Interaction Patterns**: Modal-based workflows for create/edit operations to maintain user context, avoiding full-page navigation for common actions.
+
+## External Dependencies
+
+### Core Framework Dependencies
+- **React 18**: Frontend UI framework
+- **Express**: Node.js web server framework
+- **TypeScript**: Type safety across the entire stack
+- **Vite**: Frontend build tool and development server with HMR
+
+### Database & ORM
+- **@neondatabase/serverless**: Neon serverless PostgreSQL client with WebSocket support
+- **drizzle-orm**: TypeScript ORM for database operations
+- **drizzle-kit**: Database migration and schema management tool
+
+### UI Component Libraries
+- **@radix-ui/***: Comprehensive set of unstyled, accessible UI primitives (accordion, dialog, dropdown, select, tabs, toast, tooltip, etc.)
+- **shadcn/ui**: Pre-built component library built on Radix UI
+- **Tailwind CSS**: Utility-first CSS framework
+- **class-variance-authority**: Utility for managing component variants
+- **lucide-react**: Icon library
+
+### Form Management
+- **react-hook-form**: Performant form state management
+- **@hookform/resolvers**: Validation resolvers for react-hook-form
+- **zod**: TypeScript-first schema validation
+- **drizzle-zod**: Zod schema generation from Drizzle schemas
+
+### State Management & Data Fetching
+- **@tanstack/react-query**: Server state management with caching and synchronization
+- **ws**: WebSocket implementation for real-time updates
+
+### Session & Authentication
+- **express-session**: Session middleware for Express
+- **memorystore**: In-memory session store (development/simple deployments)
+
+### Routing
+- **wouter**: Minimalist routing library for React
+
+### Utilities
+- **date-fns**: Date manipulation and formatting
+- **clsx** & **tailwind-merge**: Utility for merging Tailwind classes
+- **nanoid**: Compact unique ID generation
+
+### Development Tools
+- **tsx**: TypeScript execution for development
+- **esbuild**: JavaScript bundler for production builds
+- **@replit/vite-plugin-***: Replit-specific development plugins (runtime error overlay, cartographer, dev banner)
