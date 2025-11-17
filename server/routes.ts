@@ -21,7 +21,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Setup Replit Auth
   await setupAuth(app);
 
-  // Get current user info with approval status check
+  // Get current user info with approval status check (isAuthenticated is critical here!)
   app.get("/api/auth/user", isAuthenticated, async (req: any, res: Response) => {
     try {
       const userId = req.user.claims.sub;

@@ -96,34 +96,63 @@ export class DatabaseStorage implements IStorage {
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
-    // Check if this is the first user
-    const existingUsersCount = await this.countUsers();
-    const isFirstUser = existingUsersCount === 0;
+    // Use PostgreSQL advisory lock to prevent concurrent first-user race conditions
+    // Lock ID: hashCode("first-user-check") = 123456789
+    const FIRST_USER_LOCK_ID = 123456789;
 
-    const [user] = await db
-      .insert(users)
-      .values({
-        id: userData.id,
-        email: userData.email,
-        firstName: userData.firstName,
-        lastName: userData.lastName,
-        profileImageUrl: userData.profileImageUrl,
-        // First user gets admin + approved, others get member + pending_approval
-        role: isFirstUser ? "admin" : "member",
-        status: isFirstUser ? "approved" : "pending_approval",
-        updatedAt: new Date(),
-      })
-      .onConflictDoUpdate({
-        target: users.id,
-        set: {
+    const user = await db.transaction(async (tx) => {
+      // Acquire advisory lock at the start of the transaction
+      // This ensures only one transaction at a time can check/create the first user
+      await tx.execute(sqlOp`SELECT pg_advisory_xact_lock(${FIRST_USER_LOCK_ID})`);
+
+      // Check if user already exists
+      const existingUser = await tx
+        .select()
+        .from(users)
+        .where(eq(users.id, userData.id))
+        .limit(1);
+
+      if (existingUser.length > 0) {
+        // Update existing user (don't change role or status)
+        const [updated] = await tx
+          .update(users)
+          .set({
+            email: userData.email,
+            firstName: userData.firstName,
+            lastName: userData.lastName,
+            profileImageUrl: userData.profileImageUrl,
+            updatedAt: new Date(),
+          })
+          .where(eq(users.id, userData.id))
+          .returning();
+        return updated;
+      }
+
+      // Check if this is the first user (protected by advisory lock)
+      const existingUsersCount = await tx
+        .select({ count: sqlOp<number>`count(*)::int` })
+        .from(users);
+      const isFirstUser = (existingUsersCount[0]?.count || 0) === 0;
+
+      // Insert new user with appropriate role and status
+      const [newUser] = await tx
+        .insert(users)
+        .values({
+          id: userData.id,
           email: userData.email,
           firstName: userData.firstName,
           lastName: userData.lastName,
           profileImageUrl: userData.profileImageUrl,
+          // First user gets admin + approved, others get member + pending_approval
+          role: isFirstUser ? "admin" : "member",
+          status: isFirstUser ? "approved" : "pending_approval",
           updatedAt: new Date(),
-        },
-      })
-      .returning();
+        })
+        .returning();
+      return newUser;
+      // Advisory lock is automatically released at end of transaction
+    });
+
     return user;
   }
 
