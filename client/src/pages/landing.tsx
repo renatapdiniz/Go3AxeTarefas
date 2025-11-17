@@ -2,15 +2,21 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { CheckCircle, Users, BarChart3, LogIn, UserPlus } from "lucide-react";
+import fullLogo from "@assets/logo go3axe_1763421703152.jpg";
 
 export default function Landing() {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4">
       <div className="w-full max-w-4xl space-y-8">
         <div className="text-center space-y-4">
-          <h1 className="text-4xl font-bold tracking-tight">
-            Go3Axe Task Manager
-          </h1>
+          <div className="flex justify-center mb-6">
+            <img 
+              src={fullLogo} 
+              alt="Go3Axe - Soluções Comerciais" 
+              className="h-20 md:h-24 w-auto"
+              data-testid="img-logo"
+            />
+          </div>
           <p className="text-xl text-muted-foreground">
             Gerenciamento profissional de tarefas multi-usuário para sua equipe
           </p>

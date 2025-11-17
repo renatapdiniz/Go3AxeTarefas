@@ -12,6 +12,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarHeader,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,8 @@ import { Badge } from "@/components/ui/badge";
 import { UserProfileModal } from "@/components/user-profile-modal";
 import { useAuth } from "@/hooks/use-auth";
 import type { User } from "@shared/schema";
+import iconLogo from "@assets/Design sem nome (1)_1763421703150.png";
+import fullLogo from "@assets/logo go3axe_1763421703152.jpg";
 
 const menuItems = [
   {
@@ -58,6 +61,7 @@ export function AppSidebar({ userId }: AppSidebarProps) {
   const [location] = useLocation();
   const { user, isAdmin } = useAuth();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const { state } = useSidebar();
 
   // Query for pending users count (only for admins)
   const { data: pendingCount } = useQuery<{ count: number }>({
@@ -83,15 +87,25 @@ export function AppSidebar({ userId }: AppSidebarProps) {
   return (
     <Sidebar>
       <SidebarHeader className="p-6 border-b border-sidebar-border">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-md bg-primary flex items-center justify-center">
-            <span className="text-xl font-bold text-primary-foreground">G3</span>
+        {state === "collapsed" || state === "mobile" ? (
+          <div className="flex justify-center">
+            <img 
+              src={iconLogo} 
+              alt="Go3Axe" 
+              className="w-10 h-10"
+              data-testid="img-logo-icon"
+            />
           </div>
-          <div>
-            <h2 className="text-lg font-bold text-sidebar-foreground">Go3Axe</h2>
-            <p className="text-xs text-muted-foreground">Task Manager</p>
+        ) : (
+          <div className="flex justify-center">
+            <img 
+              src={fullLogo} 
+              alt="Go3Axe - Soluções Comerciais" 
+              className="h-12 w-auto"
+              data-testid="img-logo-full"
+            />
           </div>
-        </div>
+        )}
         
         {user && (
           <div className="mt-4 p-3 rounded-md bg-sidebar-accent hover-elevate active-elevate-2">

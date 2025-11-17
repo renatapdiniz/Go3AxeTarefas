@@ -10,6 +10,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import iconLogo from "@assets/Design sem nome (1)_1763421703150.png";
 
 const registerSchema = z.object({
   email: z.string().email("Email inválido"),
@@ -68,9 +69,12 @@ export default function Register() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
-            <div className="w-12 h-12 rounded-md bg-primary flex items-center justify-center">
-              <span className="text-2xl font-bold text-primary-foreground">G3</span>
-            </div>
+            <img 
+              src={iconLogo} 
+              alt="Go3Axe" 
+              className="w-16 h-16"
+              data-testid="img-logo"
+            />
           </div>
           <CardTitle className="text-2xl">Criar Conta</CardTitle>
           <CardDescription>

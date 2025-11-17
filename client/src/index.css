@@ -43,7 +43,7 @@
   --chart-3: 280 65% 35%;
   --chart-4: 35 80% 30%;
   --chart-5: 340 75% 32%;
-  --font-sans: Inter, sans-serif;
+  --font-sans: 'Barlow Condensed', sans-serif;
   --font-serif: Georgia, serif;
   --font-mono: ui-monospace, monospace;
   --radius: .5rem;
@@ -172,6 +172,11 @@
 
   body {
     @apply font-sans antialiased bg-background text-foreground;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-weight: 700;
+    letter-spacing: 0.02em;
   }
 }
 
