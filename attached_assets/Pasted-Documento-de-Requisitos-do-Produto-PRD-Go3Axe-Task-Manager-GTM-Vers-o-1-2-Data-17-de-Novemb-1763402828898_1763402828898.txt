@@ -1,0 +1,217 @@
+Documento de Requisitos do Produto (PRD) - Go3Axe Task Manager (GTM)
+
+Versão: 1.2
+Data: 17 de Novembro de 2025
+Proprietário do Produto: Go3Axe Leadership
+
+1. Introdução
+
+O Go3Axe Task Manager (GTM) é uma aplicação web de gestão de tarefas interna, desenvolvida para otimizar a organização de projetos e a colaboração da equipe no atendimento a clientes. O sistema deve ser moderno, intuitivo e com foco em usabilidade (UX avançado), refletindo a estética da marca Go3Axe (Dark Mode com acento Verde Neon).
+
+2. Objetivo do Produto
+
+O principal objetivo do GTM é fornecer uma plataforma centralizada e em tempo real para:
+
+Gerenciar a lista de Empresas Clientes (Cadastro Mestre).
+
+Criar, atribuir e acompanhar o status de tarefas vinculadas a essas empresas.
+
+Facilitar a colaboração e a visibilidade de trabalho em equipe.
+
+Fornecer uma visão gerencial do volume de trabalho e progresso.
+
+3. Público-Alvo
+
+Usuários Finais (Colaboradores Go3Axe): Profissionais responsáveis pela execução das tarefas e gestão do relacionamento com o cliente. Requerem uma interface simples e rápida.
+
+Gestores (Liderança Go3Axe): Usuários que precisam de visibilidade do progresso do trabalho, alocação de recursos e relatórios de status. Requerem a tela de Dashboard Gerencial.
+
+4. Visão de UX/Design
+
+O design do GTM deve aderir estritamente aos seguintes princípios, conforme solicitado, para garantir a melhor experiência:
+
+Princípio
+
+Descrição
+
+Implementação/Estilo
+
+Modernidade & Estética
+
+Visual contemporâneo e alinhado à marca Go3Axe.
+
+Tema: Dark Mode (Fundo Escuro) com Acento: Verde Neon (emerald-500 no Tailwind CSS).
+
+Usabilidade (UX Avançado)
+
+Foco na eficiência e minimização de cliques. A curva de aprendizado deve ser mínima.
+
+Ações primárias (Cadastro/Edição) devem ser executadas via Modais para manter o contexto do usuário na tela principal.
+
+Simplicidade (UI)
+
+Interface limpa e sem distrações. Uso de Cards para fácil digestão da informação.
+
+Navegação: Sidebar minimalista e clara, separando "Minhas Tarefas", "Tarefas da Equipe" e "Empresas".
+
+Tempo Real
+
+Qualquer atualização de dado deve ser refletida instantaneamente.
+
+Uso obrigatório de real-time listeners do Firestore (onSnapshot).
+
+5. Requisitos Funcionais (FR) por Fase
+
+Fase 1: Cadastro Básico e Minhas Tarefas (Completa)
+
+ID
+
+Requisito
+
+Detalhes
+
+FR01
+
+Autenticação
+
+O usuário deve ser autenticado automaticamente (anônima ou token) para persistir seus dados.
+
+FR02
+
+Identificação
+
+O UID do usuário (ID Firebase) deve ser exibido na interface para referência.
+
+FR03
+
+Cadastro de Empresas
+
+Deve ser possível cadastrar e gerenciar Empresas Clientes (Nome, Descrição). Armazenamento público/compartilhado.
+
+FR04
+
+Cadastro de Tarefas
+
+Deve ser possível cadastrar tarefas (Título, Descrição, Data de Vencimento, Vínculo a uma Empresa).
+
+FR05
+
+Gerenciamento de Tarefas
+
+Deve ser possível editar e excluir tarefas.
+
+FR06
+
+Visualização de Tarefas
+
+Visualização inicial e filtragem por Status (A Fazer, Em Progresso, Concluído) para as "Minhas Tarefas" (tarefas criadas na Fase 1, caminho privado).
+
+Fase 2: Colaboração Básica (Multi-Usuário) (Completa)
+
+ID
+
+Requisito
+
+Detalhes
+
+FR07
+
+Atribuição de Tarefas
+
+Ao criar ou editar uma tarefa, deve ser possível atribuir a tarefa a qualquer outro usuário registrado no sistema.
+
+FR08
+
+Visualização de Equipe
+
+Implementar a tela "Tarefas da Equipe" para exibir todas as tarefas da empresa, independentemente do criador. Armazenamento público/compartilhado.
+
+FR09
+
+Filtros Avançados
+
+A tela "Tarefas da Equipe" deve ter filtros por Status, Empresa Cliente e Usuário Atribuído.
+
+Fase 3: Administração e Relatórios (A Implementar)
+
+ID
+
+Requisito
+
+Detalhes
+
+FR10
+
+Dashboard Gerencial
+
+Implementar uma aba de Dashboard Gerencial que mostre métricas agregadas. Métricas Mínimas: Total de Tarefas (por Status), Tarefas por Usuário, e Tarefas por Empresa.
+
+FR11
+
+Deleção Cascata Segura
+
+Ao tentar excluir uma Empresa Cliente, o sistema deve garantir a deleção automática de todas as tarefas vinculadas a essa empresa.
+
+6. Requisitos Não Funcionais (NFR)
+
+ID
+
+Requisito
+
+Detalhes
+
+NFR01
+
+Persistência de Dados
+
+Todos os dados (Empresas, Tarefas) devem ser armazenados permanentemente usando o Firebase Firestore.
+
+NFR02
+
+Escalabilidade
+
+A arquitetura deve suportar o crescimento do volume de dados e de usuários sem degradação perceptível de performance.
+
+NFR03
+
+Responsividade
+
+O sistema deve ser totalmente responsivo, oferecendo ótima usabilidade em dispositivos móveis (celulares, tablets) e desktops.
+
+NFR04
+
+Performance
+
+Tempo de carregamento inicial rápido e atualizações de dados em tempo real (latência < 500ms).
+
+NFR05
+
+Interação Suave
+
+Proibir o uso de funções nativas de alerta ou confirmação (alert(), window.confirm()). Em vez disso, usar modais de UI personalizados para confirmações e notificações.
+
+7. Roadmap e Escopo
+
+Fase
+
+Descrição
+
+Status
+
+Fase 1
+
+Setup, Cadastro de Clientes, e Gestão de Tarefas Individuais (Minhas Tarefas).
+
+COMPLETA
+
+Fase 2
+
+Colaboração e Multi-Usuário (Atribuição, Tarefas da Equipe e Filtros).
+
+COMPLETA
+
+Fase 3
+
+Visão Gerencial (Dashboard) e Regras de Negócio (Deleção Cascata).
+
+A IMPLEMENTAR
