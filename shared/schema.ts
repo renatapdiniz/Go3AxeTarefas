@@ -25,7 +25,11 @@ export const users = pgTable("users", {
 export const insertUserSchema = createInsertSchema(users, {
   firstName: z.string().min(1, "Nome é obrigatório"),
   lastName: z.string().min(1, "Sobrenome é obrigatório"),
-  avatar: z.string().url("Avatar deve ser uma URL válida").optional(),
+  avatar: z.union([
+    z.string().url("URL inválida"),
+    z.string().startsWith("data:image/", "Deve ser uma URL ou imagem válida"),
+    z.literal(""),
+  ]).optional(),
   role: z.enum(["admin", "member"]).default("member"),
 }).omit({
   id: true,
