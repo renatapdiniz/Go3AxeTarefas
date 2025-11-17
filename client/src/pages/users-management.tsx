@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Shield, User as UserIcon } from "lucide-react";
+import { Shield, User as UserIcon, Clock, CheckCircle, XCircle } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -26,6 +26,10 @@ export default function UsersManagement() {
     queryKey: ["/api/users"],
   });
 
+  const { data: pendingUsers = [], isLoading: isLoadingPending } = useQuery<User[]>({
+    queryKey: ["/api/users/pending"],
+  });
+
   const updateRoleMutation = useMutation({
     mutationFn: ({ userId, role }: { userId: string; role: "admin" | "member" }) =>
       apiRequest("PUT", `/api/users/${userId}/role`, { role }),
@@ -40,6 +44,45 @@ export default function UsersManagement() {
       toast({
         title: "Erro",
         description: error.message || "Falha ao atualizar permissão do usuário.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const approveUserMutation = useMutation({
+    mutationFn: ({ userId, role }: { userId: string; role: "admin" | "member" }) =>
+      apiRequest("POST", `/api/users/${userId}/approve`, { role }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users/pending"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      toast({
+        title: "Sucesso",
+        description: "Usuário aprovado com sucesso!",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Erro",
+        description: error.message || "Falha ao aprovar usuário.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const rejectUserMutation = useMutation({
+    mutationFn: (userId: string) =>
+      apiRequest("POST", `/api/users/${userId}/reject`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users/pending"] });
+      toast({
+        title: "Sucesso",
+        description: "Usuário rejeitado.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Erro",
+        description: error.message || "Falha ao rejeitar usuário.",
         variant: "destructive",
       });
     },
@@ -95,6 +138,86 @@ export default function UsersManagement() {
           </p>
         </div>
 
+        {/* Pending Users Section */}
+        {!isLoadingPending && pendingUsers.length > 0 && (
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <Clock className="h-5 w-5 text-primary" />
+              <h2 className="text-2xl font-bold text-foreground">
+                Aguardando Aprovação
+                <Badge variant="secondary" className="ml-2">
+                  {pendingUsers.length}
+                </Badge>
+              </h2>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {pendingUsers.map((user) => (
+                <Card key={user.id} data-testid={`pending-user-card-${user.id}`} className="border-primary/50">
+                  <CardHeader>
+                    <div className="flex items-start gap-4">
+                      <Avatar className="h-12 w-12">
+                        <AvatarImage src={user.profileImageUrl || undefined} alt={getDisplayName(user)} />
+                        <AvatarFallback>{getInitials(user)}</AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <CardTitle className="text-lg truncate">
+                          {getDisplayName(user)}
+                        </CardTitle>
+                        {user.email && (
+                          <CardDescription className="truncate" data-testid={`pending-user-email-${user.id}`}>
+                            {user.email}
+                          </CardDescription>
+                        )}
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">Aprovar como:</label>
+                      <div className="flex gap-2">
+                        <Button
+                          onClick={() => approveUserMutation.mutate({ userId: user.id, role: "member" })}
+                          disabled={approveUserMutation.isPending || rejectUserMutation.isPending}
+                          variant="outline"
+                          className="flex-1"
+                          data-testid={`button-approve-member-${user.id}`}
+                        >
+                          <CheckCircle className="w-4 h-4 mr-2" />
+                          Membro
+                        </Button>
+                        <Button
+                          onClick={() => approveUserMutation.mutate({ userId: user.id, role: "admin" })}
+                          disabled={approveUserMutation.isPending || rejectUserMutation.isPending}
+                          variant="default"
+                          className="flex-1"
+                          data-testid={`button-approve-admin-${user.id}`}
+                        >
+                          <Shield className="w-4 h-4 mr-2" />
+                          Admin
+                        </Button>
+                      </div>
+                    </div>
+                    <Button
+                      onClick={() => rejectUserMutation.mutate(user.id)}
+                      disabled={approveUserMutation.isPending || rejectUserMutation.isPending}
+                      variant="destructive"
+                      className="w-full"
+                      data-testid={`button-reject-${user.id}`}
+                    >
+                      <XCircle className="w-4 h-4 mr-2" />
+                      Rejeitar
+                    </Button>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Approved Users Section */}
+        <div className="space-y-4">
+          <h2 className="text-2xl font-bold text-foreground">Usuários Aprovados</h2>
+          
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {[1, 2, 3, 4, 5, 6].map((i) => (
@@ -170,6 +293,7 @@ export default function UsersManagement() {
             ))}
           </div>
         )}
+        </div>
       </div>
     </div>
   );

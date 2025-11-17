@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Home, Building2, Users, BarChart3, UserCog, Edit } from "lucide-react";
 import { Link, useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import {
   Sidebar,
   SidebarContent,
@@ -57,6 +58,13 @@ export function AppSidebar({ userId }: AppSidebarProps) {
   const [location] = useLocation();
   const { user, isAdmin } = useAuth();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+
+  // Query for pending users count (only for admins)
+  const { data: pendingCount } = useQuery<{ count: number }>({
+    queryKey: ["/api/users/pending/count"],
+    enabled: isAdmin,
+    refetchInterval: 30000, // Refresh every 30 seconds
+  });
 
   const getInitials = (user: User) => {
     if (user.firstName && user.lastName) {
@@ -122,20 +130,33 @@ export function AppSidebar({ userId }: AppSidebarProps) {
             <SidebarMenu>
               {menuItems
                 .filter((item) => !item.adminOnly || isAdmin)
-                .map((item) => (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={location === item.url}
-                      data-testid={`link-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
-                    >
-                      <Link href={item.url}>
-                        <item.icon className="w-5 h-5" />
-                        <span>{item.title}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
+                .map((item) => {
+                  const showBadge = item.url === "/users" && pendingCount && pendingCount.count > 0;
+                  
+                  return (
+                    <SidebarMenuItem key={item.title}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={location === item.url}
+                        data-testid={`link-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
+                      >
+                        <Link href={item.url}>
+                          <item.icon className="w-5 h-5" />
+                          <span className="flex-1">{item.title}</span>
+                          {showBadge && (
+                            <Badge 
+                              variant="default" 
+                              className="ml-auto"
+                              data-testid="badge-pending-users-count"
+                            >
+                              {pendingCount.count}
+                            </Badge>
+                          )}
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

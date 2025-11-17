@@ -8,6 +8,9 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { GlobalSearch } from "@/components/global-search";
 import { NotificationsBell } from "@/components/notifications-bell";
 import { useAuth } from "@/hooks/use-auth";
+import Landing from "@/pages/landing";
+import PendingApproval from "@/pages/pending-approval";
+import Rejected from "@/pages/rejected";
 import MyTasks from "@/pages/my-tasks";
 import TeamTasks from "@/pages/team-tasks";
 import Dashboard from "@/pages/dashboard";
@@ -28,7 +31,7 @@ function Router() {
   );
 }
 
-function AppContent() {
+function AuthenticatedApp() {
   const { userId } = useAuth();
 
   const style = {
@@ -55,6 +58,36 @@ function AppContent() {
       </div>
     </SidebarProvider>
   );
+}
+
+function AppContent() {
+  const { isLoading, isAuthenticated, isPending, isRejected, isApproved } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-lg text-muted-foreground">Loading...</div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Landing />;
+  }
+
+  if (isPending) {
+    return <PendingApproval />;
+  }
+
+  if (isRejected) {
+    return <Rejected />;
+  }
+
+  if (isApproved) {
+    return <AuthenticatedApp />;
+  }
+
+  return <Landing />;
 }
 
 export default function App() {
