@@ -2,7 +2,7 @@ import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
-import { insertCompanySchema, insertTaskSchema, updateTaskSchema } from "@shared/schema";
+import { insertCompanySchema, insertTaskSchema, updateTaskSchema, insertCommentSchema, insertNotificationSchema } from "@shared/schema";
 import session from "express-session";
 import createMemoryStore from "memorystore";
 
@@ -227,6 +227,97 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching dashboard metrics:", error);
       res.status(500).json({ error: "Failed to fetch metrics" });
+    }
+  });
+
+  // Comment routes
+  app.get("/api/tasks/:taskId/comments", async (req: Request, res: Response) => {
+    try {
+      const { taskId } = req.params;
+      const comments = await storage.getTaskComments(taskId);
+      res.json(comments);
+    } catch (error) {
+      console.error("Error fetching comments:", error);
+      res.status(500).json({ error: "Failed to fetch comments" });
+    }
+  });
+
+  app.post("/api/tasks/:taskId/comments", async (req: Request, res: Response) => {
+    try {
+      const { taskId } = req.params;
+      const userId = req.session.userId!;
+      const validated = insertCommentSchema.parse(req.body);
+      const comment = await storage.createComment({ ...validated, taskId, userId });
+      
+      // Create notification for task assignee or creator
+      const task = await storage.getTaskById(taskId);
+      if (task && task.assignedToUserId && task.assignedToUserId !== userId) {
+        const notification = await storage.createNotification({
+          userId: task.assignedToUserId,
+          type: "task_commented",
+          taskId,
+          message: `Novo comentário na tarefa "${task.title}"`,
+        });
+        broadcast({ 
+          type: "notification_created", 
+          userId: task.assignedToUserId,
+          notification 
+        });
+      }
+      
+      broadcast({ type: "comment_created", taskId, comment });
+      res.status(201).json(comment);
+    } catch (error) {
+      console.error("Error creating comment:", error);
+      res.status(500).json({ error: "Failed to create comment" });
+    }
+  });
+
+  // Notification routes
+  app.get("/api/notifications", async (req: Request, res: Response) => {
+    try {
+      const userId = req.session.userId!;
+      const notifications = await storage.getUserNotifications(userId);
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching notifications:", error);
+      res.status(500).json({ error: "Failed to fetch notifications" });
+    }
+  });
+
+  app.get("/api/notifications/unread-count", async (req: Request, res: Response) => {
+    try {
+      const userId = req.session.userId!;
+      const count = await storage.getUnreadNotificationCount(userId);
+      res.json({ count });
+    } catch (error) {
+      console.error("Error fetching unread count:", error);
+      res.status(500).json({ error: "Failed to fetch unread count" });
+    }
+  });
+
+  app.post("/api/notifications/:id/mark-read", async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const userId = req.session.userId!;
+      await storage.markNotificationAsRead(id, userId);
+      broadcast({ type: "notification_read", notificationId: id, userId });
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error marking notification as read:", error);
+      res.status(500).json({ error: "Failed to mark notification as read" });
+    }
+  });
+
+  app.post("/api/notifications/mark-all-read", async (req: Request, res: Response) => {
+    try {
+      const userId = req.session.userId!;
+      await storage.markAllNotificationsAsRead(userId);
+      broadcast({ type: "all_notifications_read", userId });
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error marking all notifications as read:", error);
+      res.status(500).json({ error: "Failed to mark all notifications as read" });
     }
   });
 

@@ -2,6 +2,8 @@ import {
   users, 
   companies,
   tasks,
+  comments,
+  notifications,
   type User,
   type Company,
   type Task,
@@ -10,7 +12,12 @@ import {
   type InsertCompany,
   type InsertTask,
   type UpdateTask,
-  type DashboardMetrics
+  type DashboardMetrics,
+  type Comment,
+  type CommentWithUser,
+  type InsertComment,
+  type Notification,
+  type InsertNotification
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, sql as sqlOp } from "drizzle-orm";
@@ -33,9 +40,21 @@ export interface IStorage {
   getTasks(userId: string): Promise<TaskWithDetails[]>;
   getTeamTasks(): Promise<TaskWithDetails[]>;
   getTask(id: string): Promise<TaskWithDetails | undefined>;
+  getTaskById(id: string): Promise<Task | undefined>;
   createTask(userId: string, task: InsertTask): Promise<TaskWithDetails>;
   updateTask(id: string, userId: string, task: UpdateTask): Promise<TaskWithDetails | undefined>;
   deleteTask(id: string, userId: string): Promise<void>;
+
+  // Comment operations
+  getTaskComments(taskId: string): Promise<CommentWithUser[]>;
+  createComment(comment: InsertComment & { taskId: string; userId: string }): Promise<CommentWithUser>;
+
+  // Notification operations
+  getUserNotifications(userId: string): Promise<Notification[]>;
+  getUnreadNotificationCount(userId: string): Promise<number>;
+  createNotification(notification: InsertNotification & { userId: string }): Promise<Notification>;
+  markNotificationAsRead(id: string, userId: string): Promise<void>;
+  markAllNotificationsAsRead(userId: string): Promise<void>;
 
   // Dashboard operations
   getDashboardMetrics(): Promise<DashboardMetrics>;
@@ -232,6 +251,80 @@ export class DatabaseStorage implements IStorage {
         sqlOp`(${tasks.userId} = ${userId} OR ${tasks.assignedToUserId} = ${userId})`
       )
     );
+  }
+
+  // Get task by ID (without joins)
+  async getTaskById(id: string): Promise<Task | undefined> {
+    const [task] = await db.select().from(tasks).where(eq(tasks.id, id));
+    return task || undefined;
+  }
+
+  // Comment operations
+  async getTaskComments(taskId: string): Promise<CommentWithUser[]> {
+    const commentsList = await db
+      .select({
+        id: comments.id,
+        taskId: comments.taskId,
+        userId: comments.userId,
+        content: comments.content,
+        createdAt: comments.createdAt,
+        user: users,
+      })
+      .from(comments)
+      .leftJoin(users, eq(comments.userId, users.id))
+      .where(eq(comments.taskId, taskId))
+      .orderBy(comments.createdAt);
+
+    return commentsList.map((row) => ({
+      id: row.id,
+      taskId: row.taskId,
+      userId: row.userId,
+      content: row.content,
+      createdAt: row.createdAt,
+      user: row.user!,
+    }));
+  }
+
+  async createComment(insertComment: InsertComment & { taskId: string; userId: string }): Promise<CommentWithUser> {
+    const [comment] = await db.insert(comments).values(insertComment).returning();
+    const [user] = await db.select().from(users).where(eq(users.id, comment.userId));
+    return { ...comment, user: user! };
+  }
+
+  // Notification operations
+  async getUserNotifications(userId: string): Promise<Notification[]> {
+    return await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, userId))
+      .orderBy(notifications.createdAt);
+  }
+
+  async getUnreadNotificationCount(userId: string): Promise<number> {
+    const result = await db
+      .select({ count: sqlOp<number>`count(*)::int` })
+      .from(notifications)
+      .where(and(eq(notifications.userId, userId), eq(notifications.read, false)));
+    return result[0]?.count || 0;
+  }
+
+  async createNotification(insertNotification: InsertNotification & { userId: string }): Promise<Notification> {
+    const [notification] = await db.insert(notifications).values(insertNotification).returning();
+    return notification;
+  }
+
+  async markNotificationAsRead(id: string, userId: string): Promise<void> {
+    await db
+      .update(notifications)
+      .set({ read: true })
+      .where(and(eq(notifications.id, id), eq(notifications.userId, userId)));
+  }
+
+  async markAllNotificationsAsRead(userId: string): Promise<void> {
+    await db
+      .update(notifications)
+      .set({ read: true })
+      .where(eq(notifications.userId, userId));
   }
 
   // Dashboard operations

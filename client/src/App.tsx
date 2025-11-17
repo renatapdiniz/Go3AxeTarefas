@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { GlobalSearch } from "@/components/global-search";
+import { NotificationsBell } from "@/components/notifications-bell";
 import { useAuth } from "@/hooks/use-auth";
 import MyTasks from "@/pages/my-tasks";
 import TeamTasks from "@/pages/team-tasks";
@@ -43,6 +44,7 @@ function AppContent() {
             <div className="flex-1 max-w-md">
               <GlobalSearch />
             </div>
+            <NotificationsBell />
           </header>
           <main className="flex-1 overflow-hidden bg-background">
             <Router />

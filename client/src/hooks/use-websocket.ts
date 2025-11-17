@@ -33,6 +33,19 @@ export function useWebSocket() {
             queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
             queryClient.invalidateQueries({ queryKey: ["/api/team/tasks"] });
             break;
+          case "comment_created":
+            if (message.taskId) {
+              queryClient.invalidateQueries({ 
+                queryKey: ["/api/tasks", message.taskId, "comments"] 
+              });
+            }
+            break;
+          case "notification_created":
+          case "notification_read":
+          case "all_notifications_read":
+            queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+            queryClient.invalidateQueries({ queryKey: ["/api/notifications/unread-count"] });
+            break;
         }
       } catch (error) {
         console.error("WebSocket message parse error:", error);

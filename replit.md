@@ -23,6 +23,16 @@ Go3Axe Task Manager is an internal web application for managing client projects 
 - FR10: Management Dashboard with aggregated metrics (tasks by status, by user, by company)
 - FR11: Safe cascading deletion (deleting a company automatically deletes all linked tasks)
 
+### Phase 4: Usability and Productivity ✅
+- FR15: Global Search with Command Palette (Cmd+K/Ctrl+K) - searches tasks and companies by title, description, tags
+- FR16: Real-time Notifications and Comments
+  - Comments system with user attribution and timestamps
+  - Notification system with bell icon, unread badge, and real-time updates
+  - WebSocket integration for instant notification delivery
+  - Auto-notifications when tasks are commented
+- FR17: Task Sorting with 4 options (Due Date, Created At, Title A-Z, Status)
+- FR18: Tags/Categories system with suggested tags, badges display, and tag filtering
+
 ## Non-Functional Requirements (NFR) ✅
 
 ### NFR01 - Data Persistence ✅

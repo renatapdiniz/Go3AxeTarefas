@@ -1,10 +1,13 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, pgEnum, index } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, pgEnum, index, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 // Status enum para tarefas
 export const taskStatusEnum = pgEnum("task_status", ["todo", "in_progress", "completed"]);
+
+// Notification type enum
+export const notificationTypeEnum = pgEnum("notification_type", ["task_assigned", "task_commented", "task_status_changed"]);
 
 // Tabela de usuários
 export const users = pgTable("users", {
@@ -76,6 +79,58 @@ export type TaskWithDetails = Task & {
 };
 export type InsertTask = z.infer<typeof insertTaskSchema>;
 export type UpdateTask = z.infer<typeof updateTaskSchema>;
+
+// Tabela de comentários
+export const comments = pgTable("comments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  taskIdIdx: index("comments_task_id_idx").on(table.taskId),
+  userIdIdx: index("comments_user_id_idx").on(table.userId),
+}));
+
+export const insertCommentSchema = createInsertSchema(comments, {
+  content: z.string().min(1, "Comentário não pode estar vazio"),
+}).omit({
+  id: true,
+  createdAt: true,
+  userId: true,
+});
+
+export type Comment = typeof comments.$inferSelect;
+export type CommentWithUser = Comment & { user: User };
+export type InsertComment = z.infer<typeof insertCommentSchema>;
+
+// Tabela de notificações
+export const notifications = pgTable("notifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  type: notificationTypeEnum("type").notNull(),
+  taskId: varchar("task_id").references(() => tasks.id, { onDelete: "cascade" }),
+  message: text("message").notNull(),
+  read: boolean("read").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  userIdIdx: index("notifications_user_id_idx").on(table.userId),
+  readIdx: index("notifications_read_idx").on(table.read),
+  taskIdIdx: index("notifications_task_id_idx").on(table.taskId),
+}));
+
+export const insertNotificationSchema = createInsertSchema(notifications, {
+  message: z.string().min(1, "Mensagem é obrigatória"),
+  type: z.enum(["task_assigned", "task_commented", "task_status_changed"]),
+  taskId: z.string().optional(),
+}).omit({
+  id: true,
+  createdAt: true,
+  userId: true,
+});
+
+export type Notification = typeof notifications.$inferSelect;
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
 
 // Dashboard metrics types
 export type DashboardMetrics = {
