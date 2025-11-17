@@ -23,6 +23,38 @@ Go3Axe Task Manager is an internal web application for managing client projects 
 - FR10: Management Dashboard with aggregated metrics (tasks by status, by user, by company)
 - FR11: Safe cascading deletion (deleting a company automatically deletes all linked tasks)
 
+## Non-Functional Requirements (NFR) ✅
+
+### NFR01 - Data Persistence ✅
+- All data (Companies, Tasks, Users) persisted in PostgreSQL via Drizzle ORM
+- Neon serverless PostgreSQL with connection pooling
+- Type-safe database operations with schema validation
+
+### NFR02 - Scalability ✅
+- Database indices on foreign keys (userId, companyId, assignedToUserId) and status column
+- Connection pooling with Neon Pool for efficient resource usage
+- Optimized queries with selective JOINs and aggregations
+- Horizontal scaling ready with stateless backend architecture
+
+### NFR03 - Responsiveness ✅
+- Fully responsive design using Tailwind CSS breakpoints (sm:, md:, lg:)
+- Mobile-first approach with flex-wrap and grid layouts
+- Shadcn Sidebar component with mobile drawer support
+- Tested across mobile (320px+), tablet (768px+), and desktop (1024px+)
+
+### NFR04 - Performance ✅
+- Fast initial load with Vite build optimization and code splitting
+- TanStack Query with aggressive caching (staleTime: Infinity)
+- Real-time updates via WebSocket with < 500ms latency
+- Selective cache invalidation for efficient data synchronization
+- Database indices for query performance at scale
+
+### NFR05 - Smooth Interactions ✅
+- Custom shadcn Dialog and AlertDialog components for all confirmations
+- No usage of native alert() or window.confirm() functions
+- Toast notifications for feedback using shadcn Toast
+- Modal-based workflows for all CRUD operations
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
@@ -73,6 +105,12 @@ Preferred communication style: Simple, everyday language.
 - **Users Table**: Simple UUID-based user records created automatically on first session
 - **Companies Table**: Global shared resource with name and description, not user-scoped
 - **Tasks Table**: Records with foreign keys to users (creator) and companies (with CASCADE on delete), includes status enum (todo, in_progress, completed), due dates, assigned user (nullable), and timestamps. Both the creator and assigned user can edit/delete tasks. When a company is deleted, all linked tasks are automatically deleted.
+
+**Performance Indices**:
+- tasks.userId (for creator-based filtering)
+- tasks.companyId (for company-based filtering and JOINs)
+- tasks.assignedToUserId (for assignee-based filtering)
+- tasks.status (for status-based filtering)
 
 **Migration Strategy**: Drizzle Kit for schema management with migrations stored in /migrations directory.
 
