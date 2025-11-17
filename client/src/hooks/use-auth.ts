@@ -6,9 +6,12 @@ export function useAuth() {
     queryKey: ["/api/auth/me"],
   });
 
+  const isAdmin = user?.role === "admin";
+
   return {
     user,
-    userId: user?.id,
     isLoading,
+    isAdmin,
+    userId: user?.id,
   };
 }

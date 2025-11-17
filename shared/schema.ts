@@ -34,9 +34,13 @@ export const insertUserSchema = createInsertSchema(users, {
 
 export const updateUserSchema = insertUserSchema.partial();
 
+// Schema for users updating their own profile (excludes role)
+export const updateOwnProfileSchema = insertUserSchema.omit({ role: true }).partial();
+
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type UpdateUser = z.infer<typeof updateUserSchema>;
+export type UpdateOwnProfile = z.infer<typeof updateOwnProfileSchema>;
 
 // Tabela de empresas clientes (compartilhada entre todos os usuários)
 export const companies = pgTable("companies", {

@@ -12,6 +12,7 @@ import MyTasks from "@/pages/my-tasks";
 import TeamTasks from "@/pages/team-tasks";
 import Dashboard from "@/pages/dashboard";
 import Companies from "@/pages/companies";
+import UsersManagement from "@/pages/users-management";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -21,6 +22,7 @@ function Router() {
       <Route path="/team-tasks" component={TeamTasks} />
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/companies" component={Companies} />
+      <Route path="/users" component={UsersManagement} />
       <Route component={NotFound} />
     </Switch>
   );

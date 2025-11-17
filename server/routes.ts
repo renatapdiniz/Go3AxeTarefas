@@ -2,7 +2,7 @@ import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
-import { insertCompanySchema, insertTaskSchema, updateTaskSchema, insertCommentSchema, insertNotificationSchema, updateUserSchema } from "@shared/schema";
+import { insertCompanySchema, insertTaskSchema, updateTaskSchema, insertCommentSchema, insertNotificationSchema, updateUserSchema, updateOwnProfileSchema } from "@shared/schema";
 import session from "express-session";
 import createMemoryStore from "memorystore";
 
@@ -95,19 +95,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Update user profile
+  // Update user profile (own profile only, role excluded for security)
   app.put("/api/users/:id", async (req: Request, res: Response) => {
     try {
       const { id } = req.params;
       const userId = req.session.userId!;
-      const currentUser = await storage.getUser(userId);
 
-      // Users can only update their own profile unless they're admin
-      if (id !== userId && currentUser?.role !== "admin") {
+      // Explicit security guard: Reject any attempt to change role through this endpoint
+      if (req.body.role !== undefined) {
+        return res.status(403).json({ error: "Cannot change role through profile update. Use admin-only role endpoint." });
+      }
+
+      // Users can only update their own profile
+      if (id !== userId) {
         return res.status(403).json({ error: "Cannot update other users' profiles" });
       }
 
-      const validated = updateUserSchema.parse(req.body);
+      const validated = updateOwnProfileSchema.parse(req.body);
       const updated = await storage.updateUser(id, validated);
       
       broadcast({ type: "user_updated", user: updated });
