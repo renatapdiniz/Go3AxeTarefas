@@ -9,13 +9,34 @@ export const taskStatusEnum = pgEnum("task_status", ["todo", "in_progress", "com
 // Notification type enum
 export const notificationTypeEnum = pgEnum("notification_type", ["task_assigned", "task_commented", "task_status_changed"]);
 
+// User role enum
+export const userRoleEnum = pgEnum("user_role", ["admin", "member"]);
+
 // Tabela de usuários
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  firstName: text("first_name"),
+  lastName: text("last_name"),
+  avatar: text("avatar"),
+  role: userRoleEnum("role").default("member").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const insertUserSchema = createInsertSchema(users, {
+  firstName: z.string().min(1, "Nome é obrigatório"),
+  lastName: z.string().min(1, "Sobrenome é obrigatório"),
+  avatar: z.string().url("Avatar deve ser uma URL válida").optional(),
+  role: z.enum(["admin", "member"]).default("member"),
+}).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const updateUserSchema = insertUserSchema.partial();
+
 export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
+export type UpdateUser = z.infer<typeof updateUserSchema>;
 
 // Tabela de empresas clientes (compartilhada entre todos os usuários)
 export const companies = pgTable("companies", {

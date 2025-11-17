@@ -2,7 +2,7 @@ import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
-import { insertCompanySchema, insertTaskSchema, updateTaskSchema, insertCommentSchema, insertNotificationSchema } from "@shared/schema";
+import { insertCompanySchema, insertTaskSchema, updateTaskSchema, insertCommentSchema, insertNotificationSchema, updateUserSchema } from "@shared/schema";
 import session from "express-session";
 import createMemoryStore from "memorystore";
 
@@ -69,6 +69,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(user);
   });
 
+  // Permission middleware
+  const requireAdmin = async (req: Request, res: Response, next: Function) => {
+    const userId = req.session.userId;
+    if (!userId) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+    
+    const user = await storage.getUser(userId);
+    if (!user || user.role !== "admin") {
+      return res.status(403).json({ error: "Admin access required" });
+    }
+    
+    next();
+  };
+
   // Get all users (for assignment dropdown)
   app.get("/api/users", async (req: Request, res: Response) => {
     try {
@@ -77,6 +92,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching users:", error);
       res.status(500).json({ error: "Failed to fetch users" });
+    }
+  });
+
+  // Update user profile
+  app.put("/api/users/:id", async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const userId = req.session.userId!;
+      const currentUser = await storage.getUser(userId);
+
+      // Users can only update their own profile unless they're admin
+      if (id !== userId && currentUser?.role !== "admin") {
+        return res.status(403).json({ error: "Cannot update other users' profiles" });
+      }
+
+      const validated = updateUserSchema.parse(req.body);
+      const updated = await storage.updateUser(id, validated);
+      
+      broadcast({ type: "user_updated", user: updated });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating user:", error);
+      res.status(500).json({ error: "Failed to update user" });
+    }
+  });
+
+  // Update user role (admin only)
+  app.put("/api/users/:id/role", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const { role } = req.body;
+
+      if (!role || !["admin", "member"].includes(role)) {
+        return res.status(400).json({ error: "Invalid role" });
+      }
+
+      const updated = await storage.updateUser(id, { role });
+      broadcast({ type: "user_updated", user: updated });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating user role:", error);
+      res.status(500).json({ error: "Failed to update user role" });
     }
   });
 
@@ -131,7 +188,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/companies/:id", async (req: Request, res: Response) => {
+  app.delete("/api/companies/:id", requireAdmin, async (req: Request, res: Response) => {
     try {
       await storage.deleteCompany(req.params.id);
       broadcast({ type: "company_deleted", data: { id: req.params.id } });
@@ -219,8 +276,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Dashboard routes
-  app.get("/api/dashboard/metrics", async (req: Request, res: Response) => {
+  // Dashboard routes (admin only)
+  app.get("/api/dashboard/metrics", requireAdmin, async (req: Request, res: Response) => {
     try {
       const metrics = await storage.getDashboardMetrics();
       res.json(metrics);

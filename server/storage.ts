@@ -12,6 +12,7 @@ import {
   type InsertCompany,
   type InsertTask,
   type UpdateTask,
+  type UpdateUser,
   type DashboardMetrics,
   type Comment,
   type CommentWithUser,
@@ -28,6 +29,7 @@ export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUsers(): Promise<User[]>;
   createUser(): Promise<User>;
+  updateUser(id: string, user: UpdateUser): Promise<User | undefined>;
 
   // Company operations
   getCompanies(): Promise<Company[]>;
@@ -78,6 +80,15 @@ export class DatabaseStorage implements IStorage {
   async createUser(): Promise<User> {
     const [user] = await db.insert(users).values({}).returning();
     return user;
+  }
+
+  async updateUser(id: string, updateUser: UpdateUser): Promise<User | undefined> {
+    const [user] = await db
+      .update(users)
+      .set(updateUser)
+      .where(eq(users.id, id))
+      .returning();
+    return user || undefined;
   }
 
   // Company operations
