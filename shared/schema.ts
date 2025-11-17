@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, pgEnum, index, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, pgEnum, index, boolean, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -12,39 +12,71 @@ export const notificationTypeEnum = pgEnum("notification_type", ["task_assigned"
 // User role enum
 export const userRoleEnum = pgEnum("user_role", ["admin", "member"]);
 
-// Tabela de usuários
+// User status enum (para aprovação de admin)
+export const userStatusEnum = pgEnum("user_status", ["pending_approval", "approved", "rejected"]);
+
+// Session storage table (Replit Auth requirement)
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)],
+);
+
+// Tabela de usuários (mesclada com Replit Auth)
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: varchar("email").unique(),
   firstName: text("first_name"),
   lastName: text("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
   avatar: text("avatar"),
   role: userRoleEnum("role").default("member").notNull(),
+  status: userStatusEnum("status").default("pending_approval").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
 export const insertUserSchema = createInsertSchema(users, {
+  email: z.string().email("Email inválido").optional(),
   firstName: z.string().min(1, "Nome é obrigatório"),
   lastName: z.string().min(1, "Sobrenome é obrigatório"),
+  profileImageUrl: z.string().url("URL inválida").optional(),
   avatar: z.union([
     z.string().url("URL inválida"),
     z.string().startsWith("data:image/", "Deve ser uma URL ou imagem válida"),
     z.literal(""),
   ]).optional(),
   role: z.enum(["admin", "member"]).default("member"),
+  status: z.enum(["pending_approval", "approved", "rejected"]).default("pending_approval"),
 }).omit({
   id: true,
   createdAt: true,
+  updatedAt: true,
 });
 
 export const updateUserSchema = insertUserSchema.partial();
 
-// Schema for users updating their own profile (excludes role)
-export const updateOwnProfileSchema = insertUserSchema.omit({ role: true }).partial();
+// Schema for users updating their own profile (excludes role and status)
+export const updateOwnProfileSchema = insertUserSchema.omit({ role: true, status: true }).partial();
+
+// Schema for upsert via Replit Auth
+export const upsertUserSchema = z.object({
+  id: z.string(),
+  email: z.string().email().nullable(),
+  firstName: z.string().nullable(),
+  lastName: z.string().nullable(),
+  profileImageUrl: z.string().url().nullable(),
+});
 
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type UpdateUser = z.infer<typeof updateUserSchema>;
 export type UpdateOwnProfile = z.infer<typeof updateOwnProfileSchema>;
+export type UpsertUser = z.infer<typeof upsertUserSchema>;
 
 // Tabela de empresas clientes (compartilhada entre todos os usuários)
 export const companies = pgTable("companies", {
