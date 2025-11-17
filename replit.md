@@ -33,6 +33,26 @@ Go3Axe Task Manager is an internal web application for managing client projects 
 - FR17: Task Sorting with 4 options (Due Date, Created At, Title A-Z, Status)
 - FR18: Tags/Categories system with suggested tags, badges display, and tag filtering
 
+### Phase 5: Governance and Security ✅
+- FR19: User Profiles
+  - Profile modal with firstName, lastName, and avatar upload
+  - Avatar upload with file input (2MB limit, base64 storage)
+  - Real-time preview with fallback to user initials
+  - Sidebar displays avatar, full name, and role badge
+  - Secure profile updates (users can only update their own profiles)
+- FR20: User and Team Management
+  - Admin-only Users Management page (/users)
+  - User cards showing avatar, name, role, and join date
+  - Role management dropdown (admin can change user roles)
+  - Access control: page hidden for non-admin users
+- FR21: Role-Based Permissions
+  - Two roles: admin and member
+  - Admin-only routes protected by requireAdmin middleware
+  - Dashboard metrics restricted to admins
+  - Company deletion restricted to admins
+  - User role management restricted to admins
+  - Security: Separate schemas prevent privilege escalation (updateOwnProfileSchema vs updateUserSchema)
+
 ## Non-Functional Requirements (NFR) ✅
 
 ### NFR01 - Data Persistence ✅
@@ -84,8 +104,9 @@ Preferred communication style: Simple, everyday language.
 **Routing**: Wouter for lightweight client-side routing, supporting pages for:
 - My Tasks (/) - User's personal tasks
 - Team Tasks (/team-tasks) - All team tasks with advanced filters
-- Dashboard (/dashboard) - Management dashboard with metrics and charts
+- Dashboard (/dashboard) - Management dashboard with metrics and charts (admin only)
 - Companies (/companies) - Company management
+- Users (/users) - User and role management (admin only)
 
 **Form Handling**: React Hook Form with Zod validation using @hookform/resolvers for type-safe form management.
 
@@ -100,21 +121,26 @@ Preferred communication style: Simple, everyday language.
 **API Design**: RESTful API structure with routes for:
 - User authentication (auto-creation on session start)
 - User listing (GET /api/users) for assignment dropdowns
-- Company CRUD operations (shared global resource with cascading delete)
+- User profile updates (PUT /api/users/:id) - own profile only, role excluded
+- User role management (PUT /api/users/:id/role) - admin only
+- Company CRUD operations (shared global resource with cascading delete - admin only for deletion)
 - Task CRUD operations with company and user associations
 - Team task viewing (GET /api/team/tasks) for collaborative task management
-- Dashboard metrics (GET /api/dashboard/metrics) for aggregated statistics
+- Dashboard metrics (GET /api/dashboard/metrics) - admin only
+- Comments and notifications (POST /api/tasks/:id/comments, GET /api/notifications)
 
-**Middleware Pipeline**: JSON body parsing with raw body preservation, request logging with duration tracking, and session authentication on all requests.
+**Middleware Pipeline**: JSON body parsing with raw body preservation, request logging with duration tracking, session authentication on all requests, and requireAdmin middleware for admin-only endpoints.
 
 ### Database Architecture
 
 **ORM**: Drizzle ORM with Neon serverless PostgreSQL adapter, providing type-safe database operations.
 
 **Schema Design**:
-- **Users Table**: Simple UUID-based user records created automatically on first session
+- **Users Table**: UUID-based user records with firstName, lastName, avatar (text field for URLs or base64), role enum (admin/member), created automatically on first session
 - **Companies Table**: Global shared resource with name and description, not user-scoped
-- **Tasks Table**: Records with foreign keys to users (creator) and companies (with CASCADE on delete), includes status enum (todo, in_progress, completed), due dates, assigned user (nullable), and timestamps. Both the creator and assigned user can edit/delete tasks. When a company is deleted, all linked tasks are automatically deleted.
+- **Tasks Table**: Records with foreign keys to users (creator) and companies (with CASCADE on delete), includes status enum (todo, in_progress, completed), due dates, assigned user (nullable), tags array, and timestamps. Both the creator and assigned user can edit/delete tasks. When a company is deleted, all linked tasks are automatically deleted.
+- **Comments Table**: Task comments with foreign keys to tasks and users, supports WebSocket real-time updates
+- **Notifications Table**: User notifications (task_assigned, task_commented, task_status_changed) with read status and WebSocket delivery
 
 **Performance Indices**:
 - tasks.userId (for creator-based filtering)
