@@ -3,17 +3,7 @@ import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
 import { insertCompanySchema, insertTaskSchema, updateTaskSchema, insertCommentSchema, insertNotificationSchema, updateUserSchema, updateOwnProfileSchema } from "@shared/schema";
-import session from "express-session";
-import createMemoryStore from "memorystore";
-
-const MemoryStore = createMemoryStore(session);
-
-// Extend Express session to include userId
-declare module "express-session" {
-  interface SessionData {
-    userId: string;
-  }
-}
+import { setupAuth, isAuthenticated } from "./replitAuth";
 
 // WebSocket clients storage
 const wsClients = new Set<WebSocket>();
@@ -28,64 +18,73 @@ export function broadcast(message: any) {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Configure session middleware
-  app.use(
-    session({
-      secret: process.env.SESSION_SECRET || "go3axe-task-manager-secret",
-      resave: false,
-      saveUninitialized: true,
-      store: new MemoryStore({
-        checkPeriod: 86400000, // 24h
-      }),
-      cookie: {
-        maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-      },
-    })
-  );
+  // Setup Replit Auth
+  await setupAuth(app);
 
-  // Authentication middleware - creates user if not exists
-  app.use(async (req: Request, res: Response, next) => {
-    if (!req.session.userId) {
-      const user = await storage.createUser();
-      req.session.userId = user.id;
+  // Get current user info with approval status check
+  app.get("/api/auth/user", isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
     }
-    next();
   });
 
-  // Get current user info
-  app.get("/api/auth/me", async (req: Request, res: Response) => {
-    const userId = req.session.userId;
+  // Middleware to check approval status (after auth)
+  const requireApproved = async (req: any, res: Response, next: Function) => {
+    const userId = req.user?.claims?.sub;
     if (!userId) {
-      return res.status(401).json({ error: "Not authenticated" });
+      return res.status(401).json({ message: "Unauthorized" });
     }
 
     const user = await storage.getUser(userId);
     if (!user) {
-      return res.status(404).json({ error: "User not found" });
+      return res.status(404).json({ message: "User not found" });
     }
 
-    res.json(user);
-  });
+    if (user.status !== "approved") {
+      return res.status(403).json({ 
+        message: "Awaiting admin approval",
+        status: user.status 
+      });
+    }
+
+    next();
+  };
 
   // Permission middleware
-  const requireAdmin = async (req: Request, res: Response, next: Function) => {
-    const userId = req.session.userId;
+  const requireAdmin = async (req: any, res: Response, next: Function) => {
+    const userId = req.user?.claims?.sub;
     if (!userId) {
-      return res.status(401).json({ error: "Not authenticated" });
+      return res.status(401).json({ message: "Unauthorized" });
     }
     
     const user = await storage.getUser(userId);
-    if (!user || user.role !== "admin") {
-      return res.status(403).json({ error: "Admin access required" });
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    if (user.status !== "approved") {
+      return res.status(403).json({ message: "Awaiting admin approval" });
+    }
+
+    if (user.role !== "admin") {
+      return res.status(403).json({ message: "Admin access required" });
     }
     
     next();
   };
 
-  // Get all users (for assignment dropdown)
-  app.get("/api/users", async (req: Request, res: Response) => {
+  // Get all users (for assignment dropdown) - approved only
+  app.get("/api/users", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
       const users = await storage.getUsers();
       res.json(users);
@@ -95,11 +94,67 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Update user profile (own profile only, role excluded for security)
-  app.put("/api/users/:id", async (req: Request, res: Response) => {
+  // Get pending users (admin only)
+  app.get("/api/users/pending", isAuthenticated, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const users = await storage.getUsers();
+      const pendingUsers = users.filter(u => u.status === "pending_approval");
+      res.json(pendingUsers);
+    } catch (error) {
+      console.error("Error fetching pending users:", error);
+      res.status(500).json({ error: "Failed to fetch pending users" });
+    }
+  });
+
+  // Get pending users count (admin only)
+  app.get("/api/users/pending/count", isAuthenticated, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const users = await storage.getUsers();
+      const count = users.filter(u => u.status === "pending_approval").length;
+      res.json({ count });
+    } catch (error) {
+      console.error("Error counting pending users:", error);
+      res.status(500).json({ error: "Failed to count pending users" });
+    }
+  });
+
+  // Approve user (admin only)
+  app.post("/api/users/:id/approve", isAuthenticated, requireAdmin, async (req: any, res: Response) => {
     try {
       const { id } = req.params;
-      const userId = req.session.userId!;
+      const { role } = req.body;
+
+      if (!role || !["admin", "member"].includes(role)) {
+        return res.status(400).json({ error: "Invalid role" });
+      }
+
+      const updated = await storage.updateUser(id, { status: "approved", role });
+      broadcast({ type: "user_updated", user: updated });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error approving user:", error);
+      res.status(500).json({ error: "Failed to approve user" });
+    }
+  });
+
+  // Reject user (admin only)
+  app.post("/api/users/:id/reject", isAuthenticated, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const { id } = req.params;
+      const updated = await storage.updateUser(id, { status: "rejected" });
+      broadcast({ type: "user_updated", user: updated });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error rejecting user:", error);
+      res.status(500).json({ error: "Failed to reject user" });
+    }
+  });
+
+  // Update user profile (own profile only, role and status excluded for security)
+  app.put("/api/users/:id", isAuthenticated, requireApproved, async (req: any, res: Response) => {
+    try {
+      const { id } = req.params;
+      const userId = req.user.claims.sub;
 
       // Explicit security guard: Reject any attempt to change role through this endpoint
       if (req.body.role !== undefined) {
@@ -142,7 +197,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Company routes
-  app.get("/api/companies", async (req: Request, res: Response) => {
+  app.get("/api/companies", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
       const companies = await storage.getCompanies();
       res.json(companies);
@@ -152,7 +207,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/companies/:id", async (req: Request, res: Response) => {
+  app.get("/api/companies/:id", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
       const company = await storage.getCompany(req.params.id);
       if (!company) {
@@ -165,7 +220,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/companies", async (req: Request, res: Response) => {
+  app.post("/api/companies", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
       const data = insertCompanySchema.parse(req.body);
       const company = await storage.createCompany(data);
@@ -177,7 +232,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/companies/:id", async (req: Request, res: Response) => {
+  app.put("/api/companies/:id", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
       const data = insertCompanySchema.parse(req.body);
       const company = await storage.updateCompany(req.params.id, data);
@@ -204,9 +259,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Task routes
-  app.get("/api/tasks", async (req: Request, res: Response) => {
+  app.get("/api/tasks", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
-      const userId = req.session.userId!;
+      const userId = (req as any).user.claims.sub;
       const tasks = await storage.getTasks(userId);
       res.json(tasks);
     } catch (error) {
@@ -216,7 +271,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get all team tasks (not filtered by user)
-  app.get("/api/team/tasks", async (req: Request, res: Response) => {
+  app.get("/api/team/tasks", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
       const tasks = await storage.getTeamTasks();
       res.json(tasks);
@@ -226,7 +281,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/tasks/:id", async (req: Request, res: Response) => {
+  app.get("/api/tasks/:id", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
       const task = await storage.getTask(req.params.id);
       if (!task) {
@@ -239,9 +294,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/tasks", async (req: Request, res: Response) => {
+  app.post("/api/tasks", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
-      const userId = req.session.userId!;
+      const userId = (req as any).user.claims.sub;
       const data = insertTaskSchema.parse(req.body);
       const task = await storage.createTask(userId, data);
       broadcast({ type: "task_created", data: task, userId });
@@ -252,9 +307,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/tasks/:id", async (req: Request, res: Response) => {
+  app.put("/api/tasks/:id", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
-      const userId = req.session.userId!;
+      const userId = (req as any).user.claims.sub;
       const data = updateTaskSchema.parse(req.body);
       const task = await storage.updateTask(req.params.id, userId, data);
       if (!task) {
@@ -268,9 +323,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/tasks/:id", async (req: Request, res: Response) => {
+  app.delete("/api/tasks/:id", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
-      const userId = req.session.userId!;
+      const userId = (req as any).user.claims.sub;
       await storage.deleteTask(req.params.id, userId);
       broadcast({ type: "task_deleted", data: { id: req.params.id }, userId });
       res.status(204).send();
@@ -292,7 +347,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Comment routes
-  app.get("/api/tasks/:taskId/comments", async (req: Request, res: Response) => {
+  app.get("/api/tasks/:taskId/comments", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
       const { taskId } = req.params;
       const comments = await storage.getTaskComments(taskId);
@@ -303,10 +358,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/tasks/:taskId/comments", async (req: Request, res: Response) => {
+  app.post("/api/tasks/:taskId/comments", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
       const { taskId } = req.params;
-      const userId = req.session.userId!;
+      const userId = (req as any).user.claims.sub;
       const validated = insertCommentSchema.parse(req.body);
       const comment = await storage.createComment({ ...validated, taskId, userId });
       
@@ -335,9 +390,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Notification routes
-  app.get("/api/notifications", async (req: Request, res: Response) => {
+  app.get("/api/notifications", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
-      const userId = req.session.userId!;
+      const userId = (req as any).user.claims.sub;
       const notifications = await storage.getUserNotifications(userId);
       res.json(notifications);
     } catch (error) {
@@ -346,9 +401,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/notifications/unread-count", async (req: Request, res: Response) => {
+  app.get("/api/notifications/unread-count", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
-      const userId = req.session.userId!;
+      const userId = (req as any).user.claims.sub;
       const count = await storage.getUnreadNotificationCount(userId);
       res.json({ count });
     } catch (error) {
@@ -357,10 +412,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/notifications/:id/mark-read", async (req: Request, res: Response) => {
+  app.post("/api/notifications/:id/mark-read", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
       const { id } = req.params;
-      const userId = req.session.userId!;
+      const userId = (req as any).user.claims.sub;
       await storage.markNotificationAsRead(id, userId);
       broadcast({ type: "notification_read", notificationId: id, userId });
       res.status(204).send();
@@ -370,9 +425,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/notifications/mark-all-read", async (req: Request, res: Response) => {
+  app.post("/api/notifications/mark-all-read", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
-      const userId = req.session.userId!;
+      const userId = (req as any).user.claims.sub;
       await storage.markAllNotificationsAsRead(userId);
       broadcast({ type: "all_notifications_read", userId });
       res.status(204).send();

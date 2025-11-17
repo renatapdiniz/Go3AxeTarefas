@@ -14,6 +14,7 @@ import {
   type UpdateTask,
   type UpdateUser,
   type UpdateOwnProfile,
+  type UpsertUser,
   type DashboardMetrics,
   type Comment,
   type CommentWithUser,
@@ -31,6 +32,8 @@ export interface IStorage {
   getUsers(): Promise<User[]>;
   createUser(): Promise<User>;
   updateUser(id: string, user: UpdateUser | UpdateOwnProfile): Promise<User | undefined>;
+  upsertUser(user: UpsertUser): Promise<User>;
+  countUsers(): Promise<number>;
 
   // Company operations
   getCompanies(): Promise<Company[]>;
@@ -86,10 +89,49 @@ export class DatabaseStorage implements IStorage {
   async updateUser(id: string, updateUser: UpdateUser | UpdateOwnProfile): Promise<User | undefined> {
     const [user] = await db
       .update(users)
-      .set(updateUser)
+      .set({...updateUser, updatedAt: new Date()})
       .where(eq(users.id, id))
       .returning();
     return user || undefined;
+  }
+
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    // Check if this is the first user
+    const existingUsersCount = await this.countUsers();
+    const isFirstUser = existingUsersCount === 0;
+
+    const [user] = await db
+      .insert(users)
+      .values({
+        id: userData.id,
+        email: userData.email,
+        firstName: userData.firstName,
+        lastName: userData.lastName,
+        profileImageUrl: userData.profileImageUrl,
+        // First user gets admin + approved, others get member + pending_approval
+        role: isFirstUser ? "admin" : "member",
+        status: isFirstUser ? "approved" : "pending_approval",
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          email: userData.email,
+          firstName: userData.firstName,
+          lastName: userData.lastName,
+          profileImageUrl: userData.profileImageUrl,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return user;
+  }
+
+  async countUsers(): Promise<number> {
+    const result = await db
+      .select({ count: sqlOp<number>`count(*)::int` })
+      .from(users);
+    return result[0]?.count || 0;
   }
 
   // Company operations
