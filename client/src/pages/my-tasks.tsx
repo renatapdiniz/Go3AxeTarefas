@@ -20,7 +20,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { TaskWithDetails, Company, User, InsertTask } from "@shared/schema";
 
 type TaskStatus = "all" | "todo" | "in_progress" | "completed";
-type SortOption = "dueDate" | "createdAt" | "title" | "status";
+type SortOption = "dueDate" | "createdAt" | "updatedAt" | "title" | "status";
 
 export default function MyTasks() {
   useWebSocket();
@@ -153,6 +153,8 @@ export default function MyTasks() {
         return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
       case "createdAt":
         return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      case "updatedAt":
+        return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
       case "title":
         return a.title.localeCompare(b.title);
       case "status":
@@ -231,7 +233,8 @@ export default function MyTasks() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="dueDate">Data de Vencimento</SelectItem>
-              <SelectItem value="createdAt">Data de Criação</SelectItem>
+              <SelectItem value="createdAt">Data de Criação (Mais Recente)</SelectItem>
+              <SelectItem value="updatedAt">Data de Atualização (Mais Recente)</SelectItem>
               <SelectItem value="title">Título (A-Z)</SelectItem>
               <SelectItem value="status">Status</SelectItem>
             </SelectContent>
