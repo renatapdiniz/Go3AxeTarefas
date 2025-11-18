@@ -51,9 +51,11 @@ function PublicRouter() {
   );
 }
 
-function AuthenticatedApp() {
-  const { userId } = useAuth();
+interface AuthenticatedAppProps {
+  userId?: string;
+}
 
+function AuthenticatedApp({ userId }: AuthenticatedAppProps) {
   const style = {
     "--sidebar-width": "20rem",
     "--sidebar-width-icon": "4rem",
@@ -81,7 +83,7 @@ function AuthenticatedApp() {
 }
 
 function AppContent() {
-  const { isLoading, isAuthenticated, isPending, isRejected, isApproved } = useAuth();
+  const { isLoading, isAuthenticated, isPending, isRejected, isApproved, userId } = useAuth();
 
   if (isLoading) {
     return (
@@ -104,7 +106,7 @@ function AppContent() {
   }
 
   if (isApproved) {
-    return <AuthenticatedApp />;
+    return <AuthenticatedApp userId={userId} />;
   }
 
   return <PublicRouter />;

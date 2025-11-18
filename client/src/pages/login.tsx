@@ -42,9 +42,6 @@ export default function Login() {
       // Immediately update auth cache with the logged in user
       queryClient.setQueryData(["/api/auth/user"], user);
       
-      // Invalidate to refetch in background and reconcile server state
-      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
-      
       // Show welcome toast
       toast({
         title: `Bem-vindo, ${user.firstName}!`,
