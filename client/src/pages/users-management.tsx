@@ -64,8 +64,10 @@ function CreateUserDialog() {
   });
 
   const createUserMutation = useMutation({
-    mutationFn: (data: CreateUserForm) =>
-      apiRequest("POST", "/api/users/create", data),
+    mutationFn: async (data: CreateUserForm) => {
+      const res = await apiRequest("POST", "/api/users/create", data);
+      return res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
       toast({
@@ -235,8 +237,10 @@ export default function UsersManagement() {
   });
 
   const updateRoleMutation = useMutation({
-    mutationFn: ({ userId, role }: { userId: string; role: "admin" | "member" }) =>
-      apiRequest("PUT", `/api/users/${userId}/role`, { role }),
+    mutationFn: async ({ userId, role }: { userId: string; role: "admin" | "member" }) => {
+      const res = await apiRequest("PUT", `/api/users/${userId}/role`, { role });
+      return res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
       toast({
@@ -254,8 +258,10 @@ export default function UsersManagement() {
   });
 
   const approveUserMutation = useMutation({
-    mutationFn: ({ userId, role }: { userId: string; role: "admin" | "member" }) =>
-      apiRequest("POST", `/api/users/${userId}/approve`, { role }),
+    mutationFn: async ({ userId, role }: { userId: string; role: "admin" | "member" }) => {
+      const res = await apiRequest("POST", `/api/users/${userId}/approve`, { role });
+      return res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/users/pending"] });
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
@@ -274,8 +280,10 @@ export default function UsersManagement() {
   });
 
   const rejectUserMutation = useMutation({
-    mutationFn: (userId: string) =>
-      apiRequest("POST", `/api/users/${userId}/reject`),
+    mutationFn: async (userId: string) => {
+      const res = await apiRequest("POST", `/api/users/${userId}/reject`);
+      return res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/users/pending"] });
       toast({

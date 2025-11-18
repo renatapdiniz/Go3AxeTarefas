@@ -83,7 +83,10 @@ export function UserProfileModal({ user, open, onOpenChange }: UserProfileModalP
   };
 
   const updateMutation = useMutation({
-    mutationFn: (data: UpdateOwnProfile) => apiRequest("PUT", `/api/users/${user.id}`, data),
+    mutationFn: async (data: UpdateOwnProfile) => {
+      const res = await apiRequest("PUT", `/api/users/${user.id}`, data);
+      return res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });

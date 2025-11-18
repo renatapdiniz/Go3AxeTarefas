@@ -22,8 +22,10 @@ export function TaskComments({ taskId }: TaskCommentsProps) {
   });
 
   const createCommentMutation = useMutation({
-    mutationFn: (content: string) => 
-      apiRequest("POST", `/api/tasks/${taskId}/comments`, { content }),
+    mutationFn: async (content: string) => {
+      const res = await apiRequest("POST", `/api/tasks/${taskId}/comments`, { content });
+      return res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tasks", taskId, "comments"] });
       setCommentText("");

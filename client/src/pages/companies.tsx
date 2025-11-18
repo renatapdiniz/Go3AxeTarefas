@@ -24,7 +24,10 @@ export default function Companies() {
   });
 
   const createCompanyMutation = useMutation({
-    mutationFn: (data: InsertCompany) => apiRequest("POST", "/api/companies", data),
+    mutationFn: async (data: InsertCompany) => {
+      const res = await apiRequest("POST", "/api/companies", data);
+      return res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/companies"] });
       setIsCompanyModalOpen(false);
@@ -43,8 +46,10 @@ export default function Companies() {
   });
 
   const updateCompanyMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: InsertCompany }) =>
-      apiRequest("PUT", `/api/companies/${id}`, data),
+    mutationFn: async ({ id, data }: { id: string; data: InsertCompany }) => {
+      const res = await apiRequest("PUT", `/api/companies/${id}`, data);
+      return res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/companies"] });
       setIsCompanyModalOpen(false);
@@ -64,7 +69,10 @@ export default function Companies() {
   });
 
   const deleteCompanyMutation = useMutation({
-    mutationFn: (id: string) => apiRequest("DELETE", `/api/companies/${id}`),
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("DELETE", `/api/companies/${id}`);
+      return res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/companies"] });
       queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });

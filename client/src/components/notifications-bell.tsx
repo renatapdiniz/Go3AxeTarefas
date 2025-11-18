@@ -28,7 +28,10 @@ export function NotificationsBell() {
   });
 
   const markAsReadMutation = useMutation({
-    mutationFn: (id: string) => apiRequest("POST", `/api/notifications/${id}/mark-read`),
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("POST", `/api/notifications/${id}/mark-read`);
+      return res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
       queryClient.invalidateQueries({ queryKey: ["/api/notifications/unread-count"] });
@@ -36,7 +39,10 @@ export function NotificationsBell() {
   });
 
   const markAllAsReadMutation = useMutation({
-    mutationFn: () => apiRequest("POST", "/api/notifications/mark-all-read"),
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/notifications/mark-all-read");
+      return res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
       queryClient.invalidateQueries({ queryKey: ["/api/notifications/unread-count"] });

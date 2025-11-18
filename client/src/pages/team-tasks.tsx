@@ -49,7 +49,10 @@ export default function TeamTasks() {
   });
 
   const createTaskMutation = useMutation({
-    mutationFn: (data: InsertTask) => apiRequest("POST", "/api/tasks", data),
+    mutationFn: async (data: InsertTask) => {
+      const res = await apiRequest("POST", "/api/tasks", data);
+      return res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/team/tasks"] });
       queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
@@ -69,8 +72,10 @@ export default function TeamTasks() {
   });
 
   const updateTaskMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: InsertTask }) =>
-      apiRequest("PUT", `/api/tasks/${id}`, data),
+    mutationFn: async ({ id, data }: { id: string; data: InsertTask }) => {
+      const res = await apiRequest("PUT", `/api/tasks/${id}`, data);
+      return res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/team/tasks"] });
       queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
@@ -91,7 +96,10 @@ export default function TeamTasks() {
   });
 
   const deleteTaskMutation = useMutation({
-    mutationFn: (id: string) => apiRequest("DELETE", `/api/tasks/${id}`),
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("DELETE", `/api/tasks/${id}`);
+      return res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/team/tasks"] });
       queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
