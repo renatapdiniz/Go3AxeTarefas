@@ -30,9 +30,22 @@ mutationFn: async (data) => {
 }
 ```
 
+### Login Authentication Fix (November 18, 2025)
+- **Issue**: After successful login, user was redirected back to Landing Page instead of staying on protected pages
+- **Root Cause**: `invalidateQueries` only marks query as stale without updating cache before navigation, causing redirect loop
+- **Solution**: Use `queryClient.setQueryData(['/api/auth/user'], user)` to immediately update cache with authenticated user, then invalidate for background refetch
+- **File Modified**: `client/src/pages/login.tsx`
+- **Result**: Login now works correctly with welcome toast and persistent authentication across pages
+
+### Performance Optimizations (November 18, 2025)
+- **React.memo**: Added memoization to `GlobalSearch` and `NotificationsBell` components to prevent unnecessary re-renders
+- **Cache Strategy**: Maintained `staleTime: Infinity` with WebSocket-based selective cache invalidation for optimal performance
+- **Pattern**: Infinite cache + precise invalidations via WebSocket = minimal refetches + real-time updates
+
 ### Future Improvements
 - Consider centralizing response parsing inside `apiRequest` helper
 - Monitor endpoints returning 204 status for empty body handling
+- Monitor server logs to ensure 401s are only from pre-login requests
 
 ## System Architecture
 
