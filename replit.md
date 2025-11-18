@@ -8,6 +8,32 @@ Go3Axe Task Manager is an internal web application designed for managing client 
 
 Preferred communication style: Simple, everyday language.
 
+## Recent Changes (November 2025)
+
+### Critical Mutation Fix
+- **Issue**: All mutations using `apiRequest` were not parsing the Response body, causing silent failures and crashes
+- **Root Cause**: `apiRequest` returns `Promise<Response>`, not the parsed JSON directly
+- **Solution**: Updated all 15+ mutations across the application to call `.json()` on Response objects
+- **Files Corrected**:
+  - `team-tasks.tsx`, `my-tasks.tsx`: Task CRUD operations
+  - `companies.tsx`: Company CRUD operations
+  - `user-profile-modal.tsx`: Profile updates
+  - `notifications-bell.tsx`: Notification management
+  - `task-comments.tsx`: Comment creation
+  - `users-management.tsx`: User management operations
+
+### Standard Mutation Pattern
+```typescript
+mutationFn: async (data) => {
+  const res = await apiRequest("POST", "/api/endpoint", data);
+  return res.json();
+}
+```
+
+### Future Improvements
+- Consider centralizing response parsing inside `apiRequest` helper
+- Monitor endpoints returning 204 status for empty body handling
+
 ## System Architecture
 
 ### Frontend Architecture
