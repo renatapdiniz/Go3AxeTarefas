@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import logo from "@assets/logo go3axe (1)_1763423161784.png";
+import type { User } from "@shared/schema";
 
 const loginSchema = z.object({
   email: z.string().email("Email inválido"),
@@ -35,7 +36,8 @@ export default function Login() {
   const onSubmit = async (data: LoginForm) => {
     setIsLoading(true);
     try {
-      const user = await apiRequest("POST", "/api/login", data);
+      const res = await apiRequest("POST", "/api/login", data);
+      const user: User = await res.json();
       
       if (user.status === "pending_approval") {
         navigate("/pending-approval");

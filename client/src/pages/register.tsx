@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import logo from "@assets/logo go3axe (1)_1763423161784.png";
+import type { User } from "@shared/schema";
 
 const registerSchema = z.object({
   email: z.string().email("Email inválido"),
@@ -39,7 +40,8 @@ export default function Register() {
   const onSubmit = async (data: RegisterForm) => {
     setIsLoading(true);
     try {
-      const user = await apiRequest("POST", "/api/register", data);
+      const res = await apiRequest("POST", "/api/register", data);
+      const user: User = await res.json();
       
       toast({
         title: "Cadastro realizado com sucesso!",

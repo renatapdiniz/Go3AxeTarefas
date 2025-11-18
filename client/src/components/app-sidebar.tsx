@@ -90,8 +90,8 @@ export function AppSidebar({ userId }: AppSidebarProps) {
           <img 
             src={logo} 
             alt="Go3Axe - Soluções Comerciais" 
-            className={state === "collapsed" || state === "mobile" ? "h-8 w-auto" : "h-12 w-auto"}
-            data-testid={state === "collapsed" || state === "mobile" ? "img-logo-icon" : "img-logo-full"}
+            className={(state === "collapsed" || state === "mobile") ? "h-8 w-auto" : "h-12 w-auto"}
+            data-testid={(state === "collapsed" || state === "mobile") ? "img-logo-icon" : "img-logo-full"}
           />
         </div>
         
