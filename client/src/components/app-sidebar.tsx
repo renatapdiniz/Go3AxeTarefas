@@ -18,7 +18,6 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { UserProfileModal } from "@/components/user-profile-modal";
-import { useAuth } from "@/hooks/use-auth";
 import type { User } from "@shared/schema";
 import logo from "@assets/logo go3axe (1)_1763423161784.png";
 
@@ -54,11 +53,12 @@ const menuItems = [
 
 interface AppSidebarProps {
   userId?: string;
+  user?: User;
+  isAdmin?: boolean;
 }
 
-export function AppSidebar({ userId }: AppSidebarProps) {
+export function AppSidebar({ userId, user, isAdmin }: AppSidebarProps) {
   const [location] = useLocation();
-  const { user, isAdmin } = useAuth();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const { state } = useSidebar();
 

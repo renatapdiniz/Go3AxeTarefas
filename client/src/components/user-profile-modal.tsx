@@ -88,7 +88,7 @@ export function UserProfileModal({ user, open, onOpenChange }: UserProfileModalP
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
       onOpenChange(false);
       toast({

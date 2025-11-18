@@ -1,10 +1,13 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Clock, LogOut } from "lucide-react";
-import { useAuth } from "@/hooks/use-auth";
+import type { User } from "@shared/schema";
 
-export default function PendingApproval() {
-  const { user } = useAuth();
+interface PendingApprovalProps {
+  user?: User;
+}
+
+export default function PendingApproval({ user }: PendingApprovalProps) {
 
   const handleLogout = () => {
     window.location.href = "/api/logout";

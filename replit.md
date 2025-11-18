@@ -42,6 +42,25 @@ mutationFn: async (data) => {
 - **Cache Strategy**: Maintained `staleTime: Infinity` with WebSocket-based selective cache invalidation for optimal performance
 - **Pattern**: Infinite cache + precise invalidations via WebSocket = minimal refetches + real-time updates
 
+### Authentication 401 Loop Fix (November 18, 2025)
+- **Issue**: Authenticated queries were firing before user login, causing continuous 401 errors and potential performance issues
+- **Root Cause**: React Query queries were executing without checking authentication state first
+- **Solution**: Implemented authentication guards using `enabled: !!userId` or `enabled: isAdmin` in all authenticated queries
+- **Files Modified**:
+  - Components: `notifications-bell.tsx`, `global-search.tsx`, `task-comments.tsx`
+  - Pages: `users-management.tsx`, `companies.tsx`, `my-tasks.tsx`, `team-tasks.tsx`, `dashboard.tsx`
+  - Fixed: `user-profile-modal.tsx` - corrected cache invalidation key from `/api/auth/me` to `/api/auth/user`
+  - Seed Script: `server/seed.ts` - added `.onConflictDoNothing()` for idempotent reruns
+- **Result**: Only `/api/auth/user` query executes before login (expected behavior), all other authenticated queries wait for authentication
+- **Pattern**: All queries requiring authentication now follow this pattern:
+```typescript
+const { userId } = useAuth();
+const { data } = useQuery({
+  queryKey: ["/api/endpoint"],
+  enabled: !!userId, // Guard prevents query execution until authenticated
+});
+```
+
 ### Future Improvements
 - Consider centralizing response parsing inside `apiRequest` helper
 - Monitor endpoints returning 204 status for empty body handling

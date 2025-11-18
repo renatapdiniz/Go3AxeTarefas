@@ -20,14 +20,22 @@ import Companies from "@/pages/companies";
 import UsersManagement from "@/pages/users-management";
 import NotFound from "@/pages/not-found";
 
-function AuthenticatedRouter() {
+import type { User } from "@shared/schema";
+
+interface AuthenticatedRouterProps {
+  currentUser?: User;
+}
+
+function AuthenticatedRouter({ currentUser }: AuthenticatedRouterProps) {
   return (
     <Switch>
       <Route path="/my-tasks" component={MyTasks} />
       <Route path="/team-tasks" component={TeamTasks} />
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/companies" component={Companies} />
-      <Route path="/users" component={UsersManagement} />
+      <Route path="/users">
+        <UsersManagement currentUser={currentUser} />
+      </Route>
       <Route path="/">
         <Redirect to="/my-tasks" />
       </Route>
@@ -53,9 +61,11 @@ function PublicRouter() {
 
 interface AuthenticatedAppProps {
   userId?: string;
+  user?: User;
+  isAdmin?: boolean;
 }
 
-function AuthenticatedApp({ userId }: AuthenticatedAppProps) {
+function AuthenticatedApp({ userId, user, isAdmin }: AuthenticatedAppProps) {
   const style = {
     "--sidebar-width": "20rem",
     "--sidebar-width-icon": "4rem",
@@ -64,7 +74,7 @@ function AuthenticatedApp({ userId }: AuthenticatedAppProps) {
   return (
     <SidebarProvider style={style as React.CSSProperties}>
       <div className="flex h-screen w-full">
-        <AppSidebar userId={userId} />
+        <AppSidebar userId={userId} user={user} isAdmin={isAdmin} />
         <div className="flex flex-col flex-1 min-w-0">
           <header className="flex items-center justify-between gap-4 p-4 border-b border-border bg-background sticky top-0 z-10">
             <SidebarTrigger data-testid="button-sidebar-toggle" />
@@ -74,7 +84,7 @@ function AuthenticatedApp({ userId }: AuthenticatedAppProps) {
             <NotificationsBell />
           </header>
           <main className="flex-1 overflow-hidden bg-background">
-            <AuthenticatedRouter />
+            <AuthenticatedRouter currentUser={user} />
           </main>
         </div>
       </div>
@@ -83,7 +93,7 @@ function AuthenticatedApp({ userId }: AuthenticatedAppProps) {
 }
 
 function AppContent() {
-  const { isLoading, isAuthenticated, isPending, isRejected, isApproved, userId } = useAuth();
+  const { isLoading, isAuthenticated, isPending, isRejected, isApproved, userId, user, isAdmin } = useAuth();
 
   if (isLoading) {
     return (
@@ -98,15 +108,15 @@ function AppContent() {
   }
 
   if (isPending) {
-    return <PendingApproval />;
+    return <PendingApproval user={user} />;
   }
 
   if (isRejected) {
-    return <Rejected />;
+    return <Rejected user={user} />;
   }
 
   if (isApproved) {
-    return <AuthenticatedApp userId={userId} />;
+    return <AuthenticatedApp userId={userId} user={user} isAdmin={isAdmin} />;
   }
 
   return <PublicRouter />;

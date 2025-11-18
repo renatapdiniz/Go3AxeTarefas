@@ -1,10 +1,13 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { XCircle, LogOut } from "lucide-react";
-import { useAuth } from "@/hooks/use-auth";
+import type { User } from "@shared/schema";
 
-export default function Rejected() {
-  const { user } = useAuth();
+interface RejectedProps {
+  user?: User;
+}
+
+export default function Rejected({ user }: RejectedProps) {
 
   const handleLogout = () => {
     window.location.href = "/api/logout";

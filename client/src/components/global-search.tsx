@@ -11,17 +11,21 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import type { TaskWithDetails, Company } from "@shared/schema";
+import { useAuth } from "@/hooks/use-auth";
 
 export const GlobalSearch = memo(function GlobalSearch() {
   const [open, setOpen] = useState(false);
   const [, setLocation] = useLocation();
+  const { userId } = useAuth();
 
   const { data: tasks = [] } = useQuery<TaskWithDetails[]>({
     queryKey: ["/api/team/tasks"],
+    enabled: !!userId,
   });
 
   const { data: companies = [] } = useQuery<Company[]>({
     queryKey: ["/api/companies"],
+    enabled: !!userId,
   });
 
   useEffect(() => {

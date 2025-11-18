@@ -14,17 +14,20 @@ import type { Notification } from "@shared/schema";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { useAuth } from "@/hooks/use-auth";
 
 export const NotificationsBell = memo(function NotificationsBell() {
   const [open, setOpen] = useState(false);
+  const { userId } = useAuth();
 
   const { data: unreadCount = { count: 0 } } = useQuery<{ count: number }>({
     queryKey: ["/api/notifications/unread-count"],
+    enabled: !!userId,
   });
 
   const { data: notifications = [] } = useQuery<Notification[]>({
     queryKey: ["/api/notifications"],
-    enabled: open,
+    enabled: open && !!userId,
   });
 
   const markAsReadMutation = useMutation({

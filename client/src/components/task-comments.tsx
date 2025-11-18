@@ -9,6 +9,7 @@ import type { CommentWithUser } from "@shared/schema";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { useAuth } from "@/hooks/use-auth";
 
 interface TaskCommentsProps {
   taskId: string;
@@ -16,9 +17,11 @@ interface TaskCommentsProps {
 
 export function TaskComments({ taskId }: TaskCommentsProps) {
   const [commentText, setCommentText] = useState("");
+  const { userId } = useAuth();
 
   const { data: comments = [], isLoading } = useQuery<CommentWithUser[]>({
     queryKey: ["/api/tasks", taskId, "comments"],
+    enabled: !!userId && !!taskId,
   });
 
   const createCommentMutation = useMutation({

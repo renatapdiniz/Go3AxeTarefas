@@ -35,7 +35,6 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { useAuth } from "@/hooks/use-auth";
 import type { User } from "@shared/schema";
 
 const createUserSchema = z.object({
@@ -224,16 +223,22 @@ function CreateUserDialog() {
   );
 }
 
-export default function UsersManagement() {
+interface UsersManagementProps {
+  currentUser?: User;
+}
+
+export default function UsersManagement({ currentUser }: UsersManagementProps) {
   const { toast } = useToast();
-  const { user: currentUser } = useAuth();
+  const isAdmin = currentUser?.role === "admin";
 
   const { data: users = [], isLoading } = useQuery<User[]>({
     queryKey: ["/api/users"],
+    enabled: isAdmin,
   });
 
   const { data: pendingUsers = [], isLoading: isLoadingPending } = useQuery<User[]>({
     queryKey: ["/api/users/pending"],
+    enabled: isAdmin,
   });
 
   const updateRoleMutation = useMutation({
@@ -317,9 +322,6 @@ export default function UsersManagement() {
     }
     return `Usuário ${user.id.substring(0, 8)}...`;
   };
-
-  // Check if current user is admin
-  const isAdmin = currentUser?.role === "admin";
 
   if (!isAdmin) {
     return (

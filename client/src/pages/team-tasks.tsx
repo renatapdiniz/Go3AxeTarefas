@@ -16,6 +16,7 @@ import { TaskModal } from "@/components/task-modal";
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useWebSocket } from "@/hooks/use-websocket";
+import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { TaskWithDetails, Company, User, InsertTask } from "@shared/schema";
 
@@ -26,6 +27,7 @@ type SortOption = "dueDate" | "createdAt" | "updatedAt" | "title" | "status";
 export default function TeamTasks() {
   useWebSocket();
   const { toast } = useToast();
+  const { userId } = useAuth();
   const [selectedStatus, setSelectedStatus] = useState<TaskStatus>("all");
   const [selectedCompany, setSelectedCompany] = useState<string>("all");
   const [selectedAssignee, setSelectedAssignee] = useState<string>("all");
@@ -38,14 +40,17 @@ export default function TeamTasks() {
 
   const { data: tasks = [], isLoading: isLoadingTasks } = useQuery<TaskWithDetails[]>({
     queryKey: ["/api/team/tasks"],
+    enabled: !!userId,
   });
 
   const { data: companies = [] } = useQuery<Company[]>({
     queryKey: ["/api/companies"],
+    enabled: !!userId,
   });
 
   const { data: users = [] } = useQuery<User[]>({
     queryKey: ["/api/users"],
+    enabled: !!userId,
   });
 
   const createTaskMutation = useMutation({

@@ -8,12 +8,14 @@ import { CompanyModal } from "@/components/company-modal";
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useWebSocket } from "@/hooks/use-websocket";
+import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Company, InsertCompany } from "@shared/schema";
 
 export default function Companies() {
   useWebSocket();
   const { toast } = useToast();
+  const { userId } = useAuth();
   const [isCompanyModalOpen, setIsCompanyModalOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [selectedCompany, setSelectedCompany] = useState<Company | undefined>();
@@ -21,6 +23,7 @@ export default function Companies() {
 
   const { data: companies = [], isLoading } = useQuery<Company[]>({
     queryKey: ["/api/companies"],
+    enabled: !!userId,
   });
 
   const createCompanyMutation = useMutation({

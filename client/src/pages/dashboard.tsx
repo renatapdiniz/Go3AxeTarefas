@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { BarChart3, Users, Building2 } from "lucide-react";
 import type { DashboardMetrics } from "@shared/schema";
 import { useWebSocket } from "@/hooks/use-websocket";
+import { useAuth } from "@/hooks/use-auth";
 
 const STATUS_COLORS = {
   todo: "#f97316", // orange-500
@@ -20,9 +21,11 @@ const STATUS_LABELS = {
 
 export default function Dashboard() {
   useWebSocket();
+  const { isAdmin } = useAuth();
 
   const { data: metrics, isLoading } = useQuery<DashboardMetrics>({
     queryKey: ["/api/dashboard/metrics"],
+    enabled: isAdmin,
   });
 
   if (isLoading) {
