@@ -72,7 +72,11 @@ export function TaskCard({ task, onEdit, onDelete }: TaskCardProps) {
           {task.dueDate && (
             <div className="flex items-center gap-2">
               <Calendar className="w-4 h-4" />
-              <span>{format(new Date(task.dueDate), "dd/MM/yyyy")}</span>
+              <span>
+                {typeof task.dueDate === 'string' || task.dueDate instanceof Date
+                  ? format(new Date(task.dueDate), "dd/MM/yyyy")
+                  : "Sem data"}
+              </span>
             </div>
           )}
           {task.assignedTo && (

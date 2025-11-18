@@ -23,6 +23,11 @@ const wsClients = new Set<WebSocket>();
 function sanitizeUserData(obj: any): any {
   if (!obj || typeof obj !== 'object') return obj;
   
+  // Handle Date objects by converting to ISO string
+  if (obj instanceof Date) {
+    return obj.toISOString();
+  }
+  
   if (Array.isArray(obj)) {
     return obj.map(sanitizeUserData);
   }
