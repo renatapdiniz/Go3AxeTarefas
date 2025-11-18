@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, memo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
-export function NotificationsBell() {
+export const NotificationsBell = memo(function NotificationsBell() {
   const [open, setOpen] = useState(false);
 
   const { data: unreadCount = { count: 0 } } = useQuery<{ count: number }>({
@@ -123,4 +123,4 @@ export function NotificationsBell() {
       </PopoverContent>
     </Popover>
   );
-}
+});

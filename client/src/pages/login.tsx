@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import logo from "@assets/logo go3axe (1)_1763423161784.png";
 import type { User } from "@shared/schema";
 
@@ -38,6 +38,18 @@ export default function Login() {
     try {
       const res = await apiRequest("POST", "/api/login", data);
       const user: User = await res.json();
+      
+      // Immediately update auth cache with the logged in user
+      queryClient.setQueryData(["/api/auth/user"], user);
+      
+      // Invalidate to refetch in background and reconcile server state
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      
+      // Show welcome toast
+      toast({
+        title: `Bem-vindo, ${user.firstName}!`,
+        description: "Login realizado com sucesso",
+      });
       
       if (user.status === "pending_approval") {
         navigate("/pending-approval");

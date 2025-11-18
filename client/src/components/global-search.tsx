@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, memo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Search, FileText, Building2 } from "lucide-react";
@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/command";
 import type { TaskWithDetails, Company } from "@shared/schema";
 
-export function GlobalSearch() {
+export const GlobalSearch = memo(function GlobalSearch() {
   const [open, setOpen] = useState(false);
   const [, setLocation] = useLocation();
 
@@ -114,4 +114,4 @@ export function GlobalSearch() {
       </CommandDialog>
     </>
   );
-}
+});
