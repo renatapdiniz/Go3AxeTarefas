@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
+import { randomBytes } from "crypto";
 import { storage } from "./storage";
 import { 
   insertCompanySchema, 
@@ -638,6 +639,119 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error marking all notifications as read:", error);
       res.status(500).json({ error: "Failed to mark all notifications as read" });
+    }
+  });
+
+  // ========== Password Reset Endpoints ==========
+  
+  // Request password reset (public endpoint)
+  app.post("/api/forgot-password", async (req: Request, res: Response) => {
+    try {
+      const { email } = req.body;
+      
+      if (!email || typeof email !== 'string') {
+        return res.status(400).json({ message: "Email é obrigatório" });
+      }
+
+      // Check if user exists
+      const user = await storage.getUserByEmail(email);
+      
+      // Always return success to prevent email enumeration attacks
+      // Even if user doesn't exist, we return 200 OK
+      if (!user) {
+        console.log(`Password reset requested for non-existent email: ${email}`);
+        return res.status(200).json({ 
+          message: "Se o email existir em nossa base, você receberá um link de redefinição de senha" 
+        });
+      }
+
+      // Generate secure random token (32 bytes = 64 hex characters)
+      const token = randomBytes(32).toString('hex');
+      
+      // Token expires in 1 hour
+      const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+      
+      // Clean up old expired tokens
+      await storage.deleteExpiredTokens();
+      
+      // Create reset token in database
+      await storage.createPasswordResetToken(user.id, token, expiresAt);
+      
+      // Generate reset link
+      const resetLink = `${process.env.REPLIT_DEV_DOMAIN ? `https://${process.env.REPLIT_DEV_DOMAIN}` : 'http://localhost:5000'}/reset-password/${token}`;
+      
+      // TODO: Send email with reset link
+      // For now, just log it to console
+      console.log('━'.repeat(80));
+      console.log('🔐 PASSWORD RESET REQUEST');
+      console.log(`📧 Email: ${email}`);
+      console.log(`👤 User: ${user.firstName} ${user.lastName}`);
+      console.log(`🔗 Reset Link: ${resetLink}`);
+      console.log(`⏰ Expires: ${expiresAt.toLocaleString('pt-BR')}`);
+      console.log('━'.repeat(80));
+      
+      res.status(200).json({ 
+        message: "Se o email existir em nossa base, você receberá um link de redefinição de senha",
+        // In development, return the link for easy testing
+        ...(process.env.NODE_ENV === 'development' && { resetLink })
+      });
+    } catch (error: any) {
+      console.error("Error in forgot password:", error);
+      res.status(500).json({ message: "Erro ao processar solicitação" });
+    }
+  });
+
+  // Reset password with token (public endpoint)
+  app.post("/api/reset-password", async (req: Request, res: Response) => {
+    try {
+      const { token, password } = req.body;
+      
+      if (!token || typeof token !== 'string') {
+        return res.status(400).json({ message: "Token é obrigatório" });
+      }
+      
+      if (!password || typeof password !== 'string' || password.length < 6) {
+        return res.status(400).json({ message: "Senha deve ter no mínimo 6 caracteres" });
+      }
+
+      // Get reset token from database
+      const resetToken = await storage.getPasswordResetToken(token);
+      
+      if (!resetToken) {
+        return res.status(400).json({ message: "Token inválido ou expirado" });
+      }
+
+      // Check if token has already been used
+      if (resetToken.used) {
+        return res.status(400).json({ message: "Este link de redefinição já foi utilizado" });
+      }
+
+      // Check if token has expired
+      if (new Date() > new Date(resetToken.expiresAt)) {
+        return res.status(400).json({ message: "Este link de redefinição expirou. Solicite um novo link" });
+      }
+
+      // Get user
+      const user = await storage.getUser(resetToken.userId);
+      if (!user) {
+        return res.status(400).json({ message: "Usuário não encontrado" });
+      }
+
+      // Hash new password
+      const passwordHash = await hashPassword(password);
+
+      // Update user password
+      await storage.updateUser(user.id, { password: passwordHash });
+
+      // Mark token as used
+      await storage.markTokenAsUsed(token);
+
+      console.log(`✅ Password successfully reset for user: ${user.email}`);
+
+      res.status(200).json({ message: "Senha redefinida com sucesso! Você já pode fazer login com sua nova senha" });
+    } catch (error: any) {
+      console.error("Error resetting password:", error);
+      res.status(500).json({ message: "Erro ao redefinir senha" });
     }
   });
 

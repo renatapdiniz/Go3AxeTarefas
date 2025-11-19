@@ -4,6 +4,7 @@ import {
   tasks,
   comments,
   notifications,
+  passwordResetTokens,
   type User,
   type Company,
   type Task,
@@ -20,7 +21,9 @@ import {
   type CommentWithUser,
   type InsertComment,
   type Notification,
-  type InsertNotification
+  type InsertNotification,
+  type PasswordResetToken,
+  type InsertPasswordResetToken
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, sql as sqlOp } from "drizzle-orm";
@@ -64,6 +67,12 @@ export interface IStorage {
 
   // Dashboard operations
   getDashboardMetrics(): Promise<DashboardMetrics>;
+
+  // Password Reset operations
+  createPasswordResetToken(userId: string, token: string, expiresAt: Date): Promise<PasswordResetToken>;
+  getPasswordResetToken(token: string): Promise<PasswordResetToken | undefined>;
+  markTokenAsUsed(token: string): Promise<void>;
+  deleteExpiredTokens(): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -435,6 +444,41 @@ export class DatabaseStorage implements IStorage {
       tasksByUser,
       tasksByCompany,
     };
+  }
+
+  // Password Reset operations
+  async createPasswordResetToken(userId: string, token: string, expiresAt: Date): Promise<PasswordResetToken> {
+    const [resetToken] = await db
+      .insert(passwordResetTokens)
+      .values({
+        userId,
+        token,
+        expiresAt,
+        used: false,
+      })
+      .returning();
+    return resetToken;
+  }
+
+  async getPasswordResetToken(token: string): Promise<PasswordResetToken | undefined> {
+    const [resetToken] = await db
+      .select()
+      .from(passwordResetTokens)
+      .where(eq(passwordResetTokens.token, token));
+    return resetToken || undefined;
+  }
+
+  async markTokenAsUsed(token: string): Promise<void> {
+    await db
+      .update(passwordResetTokens)
+      .set({ used: true })
+      .where(eq(passwordResetTokens.token, token));
+  }
+
+  async deleteExpiredTokens(): Promise<void> {
+    await db
+      .delete(passwordResetTokens)
+      .where(sqlOp`${passwordResetTokens.expiresAt} < NOW()`);
   }
 }
 
