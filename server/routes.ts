@@ -79,6 +79,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         password: passwordHash,
         firstName: validated.firstName,
         lastName: validated.lastName,
+        role: "member", // Will be overridden to "admin" for first user by storage layer
+        status: "pending_approval", // Will be overridden to "approved" for first user by storage layer
       });
 
       // Remove password from response
