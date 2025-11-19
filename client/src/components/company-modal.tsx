@@ -101,6 +101,7 @@ export function CompanyModal({
                   <FormControl>
                     <Textarea
                       {...field}
+                      value={field.value || ""}
                       placeholder="Adicione uma descrição (opcional)"
                       rows={4}
                       data-testid="input-company-description"

@@ -50,8 +50,6 @@ function PublicRouter() {
       <Route path="/" component={Landing} />
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
-      <Route path="/pending-approval" component={PendingApproval} />
-      <Route path="/rejected" component={Rejected} />
       <Route>
         <Redirect to="/" />
       </Route>
