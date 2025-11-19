@@ -129,6 +129,13 @@ export default function Login() {
                 <LogIn className="w-4 h-4 mr-2" />
                 {isLoading ? "Entrando..." : "Entrar"}
               </Button>
+              <div className="text-center mt-2">
+                <Link href="/forgot-password" data-testid="link-forgot-password">
+                  <span className="text-sm text-muted-foreground hover:text-emerald-500 cursor-pointer hover:underline">
+                    Esqueci minha senha?
+                  </span>
+                </Link>
+              </div>
             </form>
           </Form>
           <div className="mt-4 text-center text-sm text-muted-foreground">

@@ -89,10 +89,10 @@ export default function ForgotPassword() {
               </div>
             )}
             <div className="text-center text-sm text-muted-foreground">
-              <p>Não recebeu o email?</p>
-              <Button
-                variant="link"
-                className="text-emerald-500 hover:text-emerald-600"
+              <p className="mb-1">Não recebeu o email?</p>
+              <button
+                type="button"
+                className="text-emerald-500 hover:text-emerald-600 hover:underline cursor-pointer"
                 onClick={() => {
                   setEmailSent(false);
                   form.reset();
@@ -101,7 +101,7 @@ export default function ForgotPassword() {
                 data-testid="button-resend"
               >
                 Enviar novamente
-              </Button>
+              </button>
             </div>
             <Link href="/login" data-testid="link-back-to-login">
               <Button variant="outline" className="w-full gap-2">

@@ -11,6 +11,8 @@ import { useAuth } from "@/hooks/use-auth";
 import Landing from "@/pages/landing";
 import Login from "@/pages/login";
 import Register from "@/pages/register";
+import ForgotPassword from "@/pages/forgot-password";
+import ResetPassword from "@/pages/reset-password";
 import PendingApproval from "@/pages/pending-approval";
 import Rejected from "@/pages/rejected";
 import MyTasks from "@/pages/my-tasks";
@@ -50,6 +52,8 @@ function PublicRouter() {
       <Route path="/" component={Landing} />
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
+      <Route path="/forgot-password" component={ForgotPassword} />
+      <Route path="/reset-password/:token" component={ResetPassword} />
       <Route>
         <Redirect to="/" />
       </Route>

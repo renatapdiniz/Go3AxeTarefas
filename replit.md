@@ -10,6 +10,39 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes (November 2025)
 
+### Password Reset System Implementation (November 19, 2025)
+- **Feature**: Complete "Esqueci minha senha" (Forgot Password) system implemented
+- **Database**: Added `password_reset_tokens` table with secure token storage
+  - Tokens expire in 1 hour
+  - Tokens are single-use only
+  - Automatic cleanup of expired tokens
+- **Backend Routes**:
+  - `POST /api/forgot-password`: Request password reset (public endpoint)
+  - `POST /api/reset-password`: Reset password with token (public endpoint)
+  - Secure token generation using crypto.randomBytes (32 bytes)
+  - Protection against email enumeration attacks
+- **Frontend Pages**:
+  - `/forgot-password`: Request password reset page
+  - `/reset-password/:token`: Set new password page
+  - Link "Esqueci minha senha?" added to login page
+- **Security**: 
+  - Cryptographically secure tokens
+  - Password hashing with bcrypt
+  - Token validation (expiry, used status)
+  - Minimum 6-character password requirement
+- **Development Mode**: Reset links logged to console for testing
+- **Production Note**: Email integration pending (Resend/SendGrid)
+- **Files Modified**:
+  - `shared/schema.ts`: Added passwordResetTokens table schema
+  - `server/storage.ts`: Added password reset CRUD operations
+  - `server/routes.ts`: Added forgot/reset password endpoints
+  - `client/src/pages/login.tsx`: Added "Esqueci minha senha?" link
+  - `client/src/pages/forgot-password.tsx`: New forgot password page
+  - `client/src/pages/reset-password.tsx`: New reset password page
+  - `client/src/App.tsx`: Added routes for forgot/reset password
+
+## Recent Changes (November 2025)
+
 ### Critical Mutation Fix
 - **Issue**: All mutations using `apiRequest` were not parsing the Response body, causing silent failures and crashes
 - **Root Cause**: `apiRequest` returns `Promise<Response>`, not the parsed JSON directly
