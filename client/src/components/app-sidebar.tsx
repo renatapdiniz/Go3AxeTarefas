@@ -105,7 +105,7 @@ export function AppSidebar({ userId, user, isAdmin }: AppSidebarProps) {
       });
       
       // Redirect to Landing Page
-      setLocation("/");
+      window.location.assign("/");
     } catch (error) {
       console.error("Logout error:", error);
       toast({
