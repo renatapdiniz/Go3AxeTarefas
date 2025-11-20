@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Home, Building2, Users, BarChart3, UserCog, Edit } from "lucide-react";
+import { Home, Building2, Users, BarChart3, UserCog, Edit, LogOut } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -12,12 +12,15 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarHeader,
+  SidebarFooter,
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { UserProfileModal } from "@/components/user-profile-modal";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { User } from "@shared/schema";
 import logo from "@assets/logo go3axe (1)_1763423161784.png";
 
@@ -58,9 +61,11 @@ interface AppSidebarProps {
 }
 
 export function AppSidebar({ userId, user, isAdmin }: AppSidebarProps) {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const { state } = useSidebar();
+  const { toast } = useToast();
 
   // Query for pending users count (only for admins)
   const { data: pendingCount } = useQuery<{ count: number }>({
@@ -81,6 +86,36 @@ export function AppSidebar({ userId, user, isAdmin }: AppSidebarProps) {
       return `${user.firstName} ${user.lastName}`;
     }
     return "Configurar Perfil";
+  };
+
+  const handleLogout = async () => {
+    try {
+      setIsLoggingOut(true);
+      
+      // Call logout endpoint (apiRequest throws on error)
+      await apiRequest("POST", "/api/logout", {});
+      
+      // Clear all React Query cache
+      queryClient.clear();
+      
+      // Show success message
+      toast({
+        title: "Logout realizado",
+        description: "Você foi desconectado com sucesso.",
+      });
+      
+      // Redirect to login
+      setLocation("/login");
+    } catch (error) {
+      console.error("Logout error:", error);
+      toast({
+        title: "Erro ao sair",
+        description: "Ocorreu um erro ao fazer logout. Tente novamente.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
   return (
@@ -163,6 +198,19 @@ export function AppSidebar({ userId, user, isAdmin }: AppSidebarProps) {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+
+      <SidebarFooter className="p-4 border-t border-sidebar-border">
+        <Button
+          variant="outline"
+          className="w-full justify-start gap-2 hover-elevate active-elevate-2"
+          onClick={handleLogout}
+          disabled={isLoggingOut}
+          data-testid="button-logout"
+        >
+          <LogOut className="w-5 h-5" />
+          <span>{isLoggingOut ? "Saindo..." : "Sair"}</span>
+        </Button>
+      </SidebarFooter>
 
       {user && (
         <UserProfileModal
