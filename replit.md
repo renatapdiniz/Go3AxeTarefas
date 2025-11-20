@@ -25,6 +25,12 @@ Preferred communication style: Simple, everyday language.
   - **After**: Shows readable name in emerald green with medium font weight
   - **Icon**: UserCircle icon also styled in emerald-500 for consistency
   - **File Modified**: `client/src/components/task-card.tsx`
+- **Bug Fix**: Delete mutations now show correct success/error messages
+  - **Root Cause**: Frontend tried to parse JSON from 204 No Content responses, causing errors even on successful deletions
+  - **Solution**: Added `res.ok` validation without JSON parsing for delete operations
+  - **Files Modified**: `companies.tsx`, `team-tasks.tsx`, `my-tasks.tsx`
+  - **Before**: Error toast "Falha ao excluir" even when deletion succeeded
+  - **After**: Success toast "Excluída com sucesso!" for successful deletions, error toast only on real failures
 - **Result**: Application now works correctly in production with improved usability
 
 ### Password Reset System Implementation (November 19, 2025)
