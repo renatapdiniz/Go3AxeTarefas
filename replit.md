@@ -19,6 +19,12 @@ Preferred communication style: Simple, everyday language.
   - **Change**: Shows `firstName lastName` instead of truncated user IDs
   - **Fallback**: If no name, displays email; if no email, shows `ID: xxx...`
   - **File Modified**: `client/src/components/task-modal.tsx`
+- **UX Improvement**: Task cards now show assigned user names in emerald green
+  - **Change**: "Atribuído" field displays `firstName lastName` in `text-emerald-500`
+  - **Before**: Showed truncated ID in primary color with mono font
+  - **After**: Shows readable name in emerald green with medium font weight
+  - **Icon**: UserCircle icon also styled in emerald-500 for consistency
+  - **File Modified**: `client/src/components/task-card.tsx`
 - **Result**: Application now works correctly in production with improved usability
 
 ### Password Reset System Implementation (November 19, 2025)
