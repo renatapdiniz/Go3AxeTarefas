@@ -10,6 +10,20 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes (November 2025)
 
+### Logout System & Production Fixes (November 20, 2025)
+- **New Feature**: Robust logout system implemented
+  - **Location**: Logout button added to sidebar footer (always visible)
+  - **Security**: Destroys server session + clears all client cache
+  - **UX Features**:
+    - LogOut icon with "Sair" text
+    - Loading state during logout ("Saindo...")
+    - Success toast on completion
+    - Error toast with retry option on failure
+    - Disabled state prevents double-clicks
+    - Automatic redirect to login page
+  - **Implementation**: `handleLogout` function in `app-sidebar.tsx`
+  - **File Modified**: `client/src/components/app-sidebar.tsx`
+
 ### Production Session Fix & UX Improvements (November 20, 2025)
 - **Production Fix**: Company creation 401 error resolved
   - **Root Cause**: Session cookies not working in production environment
