@@ -220,7 +220,9 @@ export function TaskModal({
                       <SelectItem value="unassigned">Ninguém</SelectItem>
                       {users.map((user) => (
                         <SelectItem key={user.id} value={user.id}>
-                          {user.id.substring(0, 8)}...
+                          {user.firstName && user.lastName 
+                            ? `${user.firstName} ${user.lastName}`.trim()
+                            : user.email || `ID: ${user.id.substring(0, 8)}...`}
                         </SelectItem>
                       ))}
                     </SelectContent>
