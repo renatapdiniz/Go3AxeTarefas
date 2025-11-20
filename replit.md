@@ -10,6 +10,17 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes (November 2025)
 
+### Production Session Fix & UX Improvements (November 20, 2025)
+- **Production Fix**: Company creation 401 error resolved
+  - **Root Cause**: Session cookies not working in production environment
+  - **Solution**: Added `trust proxy` and `sameSite: 'none'` configuration for production
+  - **File Modified**: `server/index.ts` - session configuration
+- **UX Improvement**: Task assignment dropdown now displays user names
+  - **Change**: Shows `firstName lastName` instead of truncated user IDs
+  - **Fallback**: If no name, displays email; if no email, shows `ID: xxx...`
+  - **File Modified**: `client/src/components/task-modal.tsx`
+- **Result**: Application now works correctly in production with improved usability
+
 ### Password Reset System Implementation (November 19, 2025)
 - **Feature**: Complete "Esqueci minha senha" (Forgot Password) system implemented
 - **Database**: Added `password_reset_tokens` table with secure token storage
