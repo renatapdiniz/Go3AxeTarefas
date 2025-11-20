@@ -79,7 +79,9 @@ export default function Companies() {
   const deleteCompanyMutation = useMutation({
     mutationFn: async (id: string) => {
       const res = await apiRequest("DELETE", `/api/companies/${id}`);
-      return res.json();
+      if (!res.ok) {
+        throw new Error("Failed to delete company");
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/companies"] });

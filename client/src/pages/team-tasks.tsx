@@ -103,7 +103,9 @@ export default function TeamTasks() {
   const deleteTaskMutation = useMutation({
     mutationFn: async (id: string) => {
       const res = await apiRequest("DELETE", `/api/tasks/${id}`);
-      return res.json();
+      if (!res.ok) {
+        throw new Error("Failed to delete task");
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/team/tasks"] });
