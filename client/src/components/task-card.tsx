@@ -81,9 +81,13 @@ export function TaskCard({ task, onEdit, onDelete }: TaskCardProps) {
           )}
           {task.assignedTo && (
             <div className="flex items-center gap-2" data-testid={`assigned-to-${task.id}`}>
-              <UserCircle className="w-4 h-4" />
+              <UserCircle className="w-4 h-4 text-emerald-500" />
               <span className="text-sm">
-                Atribuído: <span className="text-primary font-mono">{task.assignedTo.id.substring(0, 12)}</span>
+                Atribuído: <span className="text-emerald-500 font-medium">
+                  {task.assignedTo.firstName && task.assignedTo.lastName
+                    ? `${task.assignedTo.firstName} ${task.assignedTo.lastName}`.trim()
+                    : task.assignedTo.email || `ID: ${task.assignedTo.id.substring(0, 8)}...`}
+                </span>
               </span>
             </div>
           )}
