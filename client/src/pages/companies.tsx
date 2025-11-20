@@ -29,6 +29,10 @@ export default function Companies() {
   const createCompanyMutation = useMutation({
     mutationFn: async (data: InsertCompany) => {
       const res = await apiRequest("POST", "/api/companies", data);
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || errorData.message || "Erro desconhecido");
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -39,10 +43,11 @@ export default function Companies() {
         description: "Empresa criada com sucesso!",
       });
     },
-    onError: () => {
+    onError: (error: any) => {
+      console.error("❌ Erro ao criar empresa:", error);
       toast({
-        title: "Erro",
-        description: "Falha ao criar empresa. Tente novamente.",
+        title: "Erro ao criar empresa",
+        description: error.message || "Falha ao criar empresa. Tente novamente.",
         variant: "destructive",
       });
     },

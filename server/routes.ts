@@ -409,13 +409,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/companies", isAuthenticated, requireApproved, async (req: any, res: Response) => {
     try {
+      console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+      console.log("📝 POST /api/companies - CREATE COMPANY REQUEST");
+      console.log("👤 User ID:", req.session?.userId);
+      console.log("📦 Request body:", JSON.stringify(req.body, null, 2));
+      
       const data = insertCompanySchema.parse(req.body);
+      console.log("✅ Schema validation passed");
+      console.log("📊 Validated data:", JSON.stringify(data, null, 2));
+      
       const company = await storage.createCompany(data);
+      console.log("✅ Company created successfully:", company.id);
+      console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+      
       broadcast({ type: "company_created", data: company });
       res.status(201).json(company);
-    } catch (error) {
-      console.error("Error creating company:", error);
-      res.status(400).json({ error: "Invalid company data" });
+    } catch (error: any) {
+      console.error("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+      console.error("❌ ERROR CREATING COMPANY");
+      console.error("Error type:", error.constructor.name);
+      console.error("Error message:", error.message);
+      console.error("Error stack:", error.stack);
+      if (error.issues) {
+        console.error("Zod validation errors:", JSON.stringify(error.issues, null, 2));
+      }
+      console.error("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+      
+      const errorMessage = error.issues 
+        ? `Validação falhou: ${error.issues.map((i: any) => i.message).join(", ")}`
+        : error.message || "Invalid company data";
+      
+      res.status(400).json({ error: errorMessage });
     }
   });
 
