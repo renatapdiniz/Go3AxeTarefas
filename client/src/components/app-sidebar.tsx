@@ -104,8 +104,8 @@ export function AppSidebar({ userId, user, isAdmin }: AppSidebarProps) {
         description: "Você foi desconectado com sucesso.",
       });
       
-      // Redirect to login
-      setLocation("/login");
+      // Redirect to Landing Page
+      setLocation("/");
     } catch (error) {
       console.error("Logout error:", error);
       toast({

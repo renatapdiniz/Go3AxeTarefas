@@ -20,7 +20,7 @@ Preferred communication style: Simple, everyday language.
     - Success toast on completion
     - Error toast with retry option on failure
     - Disabled state prevents double-clicks
-    - Automatic redirect to login page
+    - Automatic redirect to Landing Page (/)
   - **Implementation**: `handleLogout` function in `app-sidebar.tsx`
   - **File Modified**: `client/src/components/app-sidebar.tsx`
 
